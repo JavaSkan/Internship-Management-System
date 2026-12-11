@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Internship details')}"><title>Internship details</title></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('internships')}"></header>
+<main class="page-shell" id="main-content">
+    <a th:href="@{/internships}">All internships</a>
+    <div class="page-heading">
+        <h1 th:text="${internship == null ? 'Internship details' : internship.offerTitle}">Internship details</h1>
+    </div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <div class="panel empty-state" th:if="${internship == null}"><p>This internship is unavailable.</p></div>
+    <section class="panel" th:if="${internship != null}">
+        <h2>Placement details</h2>
+        <dl>
+            <dt>Company</dt><dd th:text="${internship.companyName}"></dd>
+            <dt>Student</dt><dd th:text="${internship.studentName}"></dd>
+            <dt>Start date</dt><dd th:text="${internship.startDate}"></dd>
+            <dt>End date</dt><dd th:text="${internship.endDate}"></dd>
+            <dt>Status</dt><dd><span th:replace="~{fragments/layout :: status(${internship.status})}"></span></dd>
+        </dl>
+        <a th:if="${internship.applicationId != null}" th:href="@{/applications/{id}(id=${internship.applicationId})}">View approved application</a>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>

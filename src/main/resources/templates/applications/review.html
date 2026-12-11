@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Review application')}"><title>Review application</title></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('applications')}"></header>
+<main class="page-shell" id="main-content">
+    <a th:href="@{/applications}">All applications</a>
+    <div class="page-heading"><h1>Review application</h1></div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <div class="panel empty-state" th:if="${application == null}"><p>This application is unavailable.</p></div>
+    <section class="panel" th:if="${application != null}">
+        <h2 th:text="${application.offerTitle}"></h2>
+        <p><span th:text="${application.studentName}"></span> · <span th:text="${application.companyName}"></span></p>
+        <p><span th:replace="~{fragments/layout :: status(${application.status})}"></span></p>
+        <p><a th:href="@{/applications/{id}(id=${application.id})}">View application details</a></p>
+        <p th:unless="${reviewStage == 'recruiter' or reviewStage == 'university'}">No review is available for this application.</p>
+        <form class="form-grid" th:if="${reviewStage == 'recruiter' or reviewStage == 'university'}" method="post"
+              th:action="@{/applications/{id}/review(id=${application.id})}">
+            <div class="field">
+                <label for="decision">Decision</label>
+                <select class="form-select" id="decision" name="decision" required
+                        th:attr="aria-invalid=${fieldErrors != null and fieldErrors['decision'] != null},
+                                 aria-describedby=${fieldErrors != null and fieldErrors['decision'] != null ? 'decision-error' : null}">
+                    <option value="">Select a decision</option>
+                    <option th:if="${reviewStage == 'recruiter'}" value="ACCEPT"
+                            th:selected="${formValues != null and formValues['decision'] == 'ACCEPT'}">Accept application</option>
+                    <option th:if="${reviewStage == 'university'}" value="APPROVE"
+                            th:selected="${formValues != null and formValues['decision'] == 'APPROVE'}">Approve application</option>
+                    <option value="REJECT" th:selected="${formValues != null and formValues['decision'] == 'REJECT'}">Reject application</option>
+                </select>
+                <div th:replace="~{fragments/layout :: fieldError('decision')}"></div>
+            </div>
+            <div class="field">
+                <label for="reason">Decision reason</label>
+                <textarea class="form-control" id="reason" name="reason" rows="3" th:text="${formValues == null ? '' : formValues['reason']}"
+                          th:attr="aria-invalid=${fieldErrors != null and fieldErrors['reason'] != null},
+                                   aria-describedby=${fieldErrors != null and fieldErrors['reason'] != null ? 'reason-error' : null}"></textarea>
+                <div th:replace="~{fragments/layout :: fieldError('reason')}"></div>
+            </div>
+            <div><button type="submit" class="btn btn-primary">Submit decision</button></div>
+        </form>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>

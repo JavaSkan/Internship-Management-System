@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Email verification')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('accounts')}"></header>
+<main class="page-shell" id="main-content">
+    <div class="page-heading">
+        <p class="eyebrow">Account access</p>
+        <h1>Email verification</h1>
+    </div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <section class="panel">
+        <div th:switch="${verificationStatus}">
+            <h2 th:case="'verified'">Email verified</h2>
+            <h2 th:case="'invalid'">Verification link unavailable</h2>
+            <h2 th:case="*">Check your inbox</h2>
+        </div>
+        <p th:if="${verificationMessage}" th:text="${verificationMessage}"></p>
+        <p th:if="${verificationMessage == null and (verificationStatus == null or verificationStatus == 'pending')}">
+            Open the link in your verification email to verify your address.
+        </p>
+        <a th:if="${verificationStatus == 'verified'}" class="btn btn-primary" th:href="@{/login}">Continue to sign in</a>
+        <form th:unless="${verificationStatus == 'verified'}" class="form-grid" method="post" th:action="@{/verify/resend}">
+            <div class="field">
+                <label for="email">Registered email address</label>
+                <input id="email" name="email" type="email" required autocomplete="email"
+                       th:value="${formValues?.get('email')}" th:attr="aria-invalid=${fieldErrors?.containsKey('email') == true},
+                       aria-describedby=${fieldErrors?.containsKey('email') == true ? 'email-error' : null}">
+                <div th:replace="~{fragments/layout :: fieldError('email')}"></div>
+            </div>
+            <div><button class="btn btn-secondary" type="submit">Send a new link</button></div>
+        </form>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>

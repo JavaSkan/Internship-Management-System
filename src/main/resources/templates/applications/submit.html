@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Submit application')}"><title>Submit application</title></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('applications')}"></header>
+<main class="page-shell" id="main-content">
+    <a th:href="@{/offers}">All offers</a>
+    <div class="page-heading"><h1>Submit application</h1></div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <div class="panel empty-state" th:if="${offer == null}">
+        <h2>Choose an offer first</h2>
+        <a th:href="@{/offers}">Browse offers</a>
+    </div>
+    <section class="panel" th:if="${offer != null}">
+        <h2 th:text="${offer.title}"></h2>
+        <p th:text="${offer.companyName}"></p>
+        <div class="empty-state" th:if="${#lists.isEmpty(cvs)}">
+            <p>Upload a CV before submitting your application.</p>
+            <a class="btn btn-secondary" th:href="@{/documents}">Manage documents</a>
+        </div>
+        <form class="form-grid" method="post" th:unless="${#lists.isEmpty(cvs)}" th:action="@{/applications}">
+            <input type="hidden" name="offerId" th:value="${offer.id}">
+            <div class="field">
+                <label for="cvId">CV</label>
+                <select class="form-select" id="cvId" name="cvId" required
+                        th:attr="aria-invalid=${fieldErrors != null and fieldErrors['cvId'] != null},
+                                 aria-describedby=${fieldErrors != null and fieldErrors['cvId'] != null ? 'cvId-error' : null}">
+                    <option value="">Select a CV</option>
+                    <option th:each="cv : ${cvs}" th:value="${cv.id}" th:text="${cv.fileName}"
+                            th:selected="${formValues != null and #strings.equals(formValues['cvId'], cv.id)}"></option>
+                </select>
+                <div th:replace="~{fragments/layout :: fieldError('cvId')}"></div>
+            </div>
+            <fieldset th:unless="${#lists.isEmpty(documents)}"
+                      th:attr="aria-describedby=${fieldErrors != null and fieldErrors['documentIds'] != null ? 'documentIds-error' : null}">
+                <legend>Supporting documents</legend>
+                <div class="form-check" th:each="doc : ${documents}">
+                    <input class="form-check-input" type="checkbox" name="documentIds" th:id="|document-${doc.id}|"
+                           th:value="${doc.id}" th:checked="${formValues != null and formValues['documentIds'] != null and
+                           (formValues['documentIds'].contains(doc.id) or formValues['documentIds'].contains(doc.id.toString()))}">
+                    <label class="form-check-label" th:for="|document-${doc.id}|" th:text="${doc.fileName}"></label>
+                </div>
+            </fieldset>
+            <div th:replace="~{fragments/layout :: fieldError('documentIds')}"></div>
+            <div><button type="submit" class="btn btn-primary">Submit application</button></div>
+        </form>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>

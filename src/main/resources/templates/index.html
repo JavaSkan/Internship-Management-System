@@ -1,28 +1,28 @@
-<!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <meta lang="en">
-    <title>IMS</title>
-
-    <link rel="stylesheet"
-          th:href="@{/vendor/bootstrap/bootstrap.min.css}">
-</head>
-
-<body class="container mt-5">
-
-<h1>Internship Management System</h1>
-
-<div class="alert alert-success"
-     th:text="${message}">
-</div>
-
-<button class="btn btn-primary">
-    Test Button
-</button>
-
-<script th:src="@{/vendor/bootstrap/bootstrap.bundle.min.js}">
-</script>
-
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Workspace')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('home')}"></header>
+<main class="page-shell" id="main-content">
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <section class="home-intro">
+        <div>
+            <h1>Internship workspace</h1>
+            <p>Find an offer, prepare your documents and follow your application through to placement.</p>
+            <a class="btn btn-primary" th:href="@{/offers}">Browse offers <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="home-art" aria-hidden="true"><i></i><i></i><i></i></div>
+    </section>
+    <div class="workspace-links">
+        <a th:href="@{/applications}"><strong>Applications</strong><span>Track submissions and decisions.</span></a>
+        <a th:href="@{/documents}"><strong>Documents</strong><span>Manage your CV and supporting files.</span></a>
+        <a th:href="@{/internships}"><strong>Internships</strong><span>View your confirmed placements.</span></a>
+    </div>
+    <section class="preview-directory panel" th:if="${previewLinks != null}">
+        <h2>Core demo screens</h2>
+        <div><a th:each="link : ${previewLinks}" th:href="@{__${link.key}__}" th:text="${link.value}"></a></div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
 </body>
 </html>

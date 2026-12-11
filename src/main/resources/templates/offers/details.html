@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Offer details')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('offers')}"></header>
+<main id="main-content" class="page-shell">
+    <a th:href="@{/offers}">Back to offers</a>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <div th:if="${offer == null}" class="empty-state panel">
+        <h1>Offer unavailable</h1>
+        <p>Browse the open offers to find another internship.</p>
+    </div>
+    <article th:if="${offer != null}">
+        <div class="page-heading">
+            <div>
+                <p class="eyebrow" th:text="${offer.companyName}"></p>
+                <h1 th:text="${offer.title}"></h1>
+                <p th:text="${offer.location}"></p>
+            </div>
+            <span th:replace="~{fragments/layout :: status(${offer.status})}"></span>
+        </div>
+        <section class="panel">
+            <h2>About the internship</h2>
+            <p th:text="${offer.description}"></p>
+            <p th:if="${offer.deadline != null}">Application deadline <time th:text="${offer.deadline}"></time></p>
+            <a th:if="${canApply == true}" class="btn btn-primary" th:href="@{/applications/submit(offerId=${offer.id})}">Apply for this internship</a>
+        </section>
+    </article>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>

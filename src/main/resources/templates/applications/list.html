@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Applications')}"><title>Applications</title></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('applications')}"></header>
+<main class="page-shell" id="main-content">
+    <div class="page-heading">
+        <h1>Applications</h1>
+        <a class="btn btn-secondary" th:href="@{/offers}">Browse offers</a>
+    </div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <section class="panel empty-state" th:if="${#lists.isEmpty(applications)}">
+        <h2>No applications yet</h2>
+        <p>Applications will appear here after submission.</p>
+    </section>
+    <div class="panel table-responsive" th:unless="${#lists.isEmpty(applications)}">
+        <table class="table align-middle">
+            <caption class="visually-hidden">Applications and their current status</caption>
+            <thead><tr><th scope="col">Offer</th><th scope="col">Company</th><th scope="col">Student</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+            <tr th:each="item : ${applications}">
+                <th scope="row"><a th:href="@{/applications/{id}(id=${item.id})}" th:text="${item.offerTitle}"></a></th>
+                <td th:text="${item.companyName}"></td>
+                <td th:text="${item.studentName}"></td>
+                <td><span th:replace="~{fragments/layout :: status(${item.status})}"></span></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>
