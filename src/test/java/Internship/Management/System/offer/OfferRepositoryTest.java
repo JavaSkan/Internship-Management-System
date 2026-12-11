@@ -184,6 +184,70 @@ class OfferRepositoryTest {
         assertThat(entityManager.find(CompanyRecruiter.class, recruiter.getUserId())).isNotNull();
     }
 
+    @Test
+    void combinesKeywordTypeAndLocationAndExcludesUnavailableOffers() {
+        var company = persistCompany(1L);
+        var recruiter = persistRecruiter();
+
+        var match = publishedOffer(company, recruiter);
+        match.setDescription("Build the platform");
+        match.setLocation(" Tunis ");
+        repository.save(match);
+
+        var otherType = publishedOffer(company, recruiter);
+        otherType.setTitle("Platform internship");
+        otherType.setInternshipType(InternshipType.INTERNSHIP);
+        repository.save(otherType);
+
+        var otherCity = publishedOffer(company, recruiter);
+        otherCity.setTitle("Platform internship");
+        otherCity.setLocation("Sfax");
+        repository.save(otherCity);
+        repository.save(publishedOffer(company, recruiter));
+
+        var closed = publishedOffer(company, recruiter);
+        closed.setTitle("Platform internship");
+        closed.close();
+        repository.save(closed);
+
+        var detached = publishedOffer(company, recruiter);
+        detached.setTitle("Platform internship");
+        detached.setCompany(null);
+        repository.save(detached);
+
+        var archived = publishedOffer(company, recruiter);
+        archived.setTitle("Platform internship");
+        Long archivedId = repository.saveAndFlush(archived).getOfferId();
+        entityManager.createQuery("update InternshipOffer offer set offer.status = :status where offer.offerId = :id")
+                .setParameter("status", OfferStatus.ARCHIVED)
+                .setParameter("id", archivedId)
+                .executeUpdate();
+        entityManager.clear();
+
+        assertThat(repository.findMatchingOpenOffers("%PLATFORM%", InternshipType.PFE, "tunis"))
+                .extracting(InternshipOffer::getOfferId).containsExactly(match.getOfferId());
+        assertThat(repository.findMatchingOpenOffers(null, InternshipType.INTERNSHIP, null))
+                .extracting(InternshipOffer::getOfferId).containsExactly(otherType.getOfferId());
+    }
+
+    @Test
+    void findsLiteralKeywordInRequirementsWithoutOptionalFilters() {
+        var company = persistCompany(1L);
+        var recruiter = persistRecruiter();
+        var literal = publishedOffer(company, recruiter);
+        literal.setRequirements("Experience with A_B and 100% coverage");
+        repository.save(literal);
+
+        var wildcardLookalike = publishedOffer(company, recruiter);
+        wildcardLookalike.setRequirements("Experience with AxB and 1000 coverage");
+        repository.saveAndFlush(wildcardLookalike);
+        entityManager.clear();
+
+        assertThat(repository.findMatchingOpenOffers("%a!_b and 100!%%", null, null))
+                .extracting(InternshipOffer::getOfferId).containsExactly(literal.getOfferId());
+        assertThat(repository.findMatchingOpenOffers("%unmatched%", null, null)).isEmpty();
+    }
+
     private Company persistCompany(Long companyId) {
         var company = new Company();
         company.setCompanyId(companyId);
