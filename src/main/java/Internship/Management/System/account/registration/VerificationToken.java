@@ -8,6 +8,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import jakarta.persistence.Transient;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -40,6 +41,13 @@ public class VerificationToken {
 
     @Version
     private Long version;
+
+    // Only the issuing SD01 transaction needs the bearer URL; never persisted.
+    @Transient
+    private String verificationLink;
+
+    public String getVerificationLink() { return verificationLink; }
+    void setVerificationLink(String link) { verificationLink = link; }
 
     protected VerificationToken() {
         // Required by JPA.
