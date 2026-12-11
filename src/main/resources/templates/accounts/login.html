@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sign in')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('accounts')}"></header>
+<main class="page-shell" id="main-content">
+    <div class="page-heading">
+        <p class="eyebrow">Account access</p>
+        <h1>Sign in</h1>
+    </div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <form class="panel form-grid" method="post" th:action="@{/login}">
+        <div class="field">
+            <label for="username">Email address</label>
+            <input id="username" name="username" type="email" autocomplete="username" required
+                   th:value="${formValues?.get('username')}" th:attr="aria-invalid=${fieldErrors?.containsKey('username') == true},
+                   aria-describedby=${fieldErrors?.containsKey('username') == true ? 'username-error' : null}">
+            <div th:replace="~{fragments/layout :: fieldError('username')}"></div>
+        </div>
+        <div class="field">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required
+                   th:attr="aria-invalid=${fieldErrors?.containsKey('password') == true},
+                   aria-describedby=${fieldErrors?.containsKey('password') == true ? 'password-error' : null}">
+            <div th:replace="~{fragments/layout :: fieldError('password')}"></div>
+        </div>
+        <div><button type="submit" class="btn btn-primary">Sign in</button></div>
+    </form>
+    <p>New to IMS? <a th:href="@{/register}">Create an account</a></p>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>

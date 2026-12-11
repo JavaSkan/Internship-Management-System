@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Member requests')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('organizations')}"></header>
+<main class="page-shell" id="main-content">
+    <div class="page-heading">
+        <p class="eyebrow">Organization</p>
+        <h1>Member requests</h1>
+    </div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <section class="panel empty-state" th:if="${#lists.isEmpty(members)}">
+        <h2>No pending requests</h2>
+        <p>Requests to join your organization will appear here.</p>
+    </section>
+    <article class="panel" th:each="member : ${members}" th:attr="aria-labelledby=|member-${member.id}|">
+        <h2 th:id="|member-${member.id}|" th:text="${member.name}"></h2>
+        <p><span th:text="${member.accountType}"></span> &middot; <span th:text="${member.email}"></span></p>
+        <form method="post" th:action="@{/organizations/members/{id}/decision(id=${member.id})}">
+            <button class="btn btn-primary" type="submit" name="decision" value="APPROVE"
+                    th:attr="aria-label=|Approve ${member.name}|">Approve</button>
+            <button class="btn btn-secondary" type="submit" name="decision" value="REJECT"
+                    th:attr="aria-label=|Reject ${member.name}|">Reject</button>
+        </form>
+    </article>
+    <p><a th:href="@{/organizations}">Back to organization</a></p>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>

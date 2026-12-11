@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${title} · IMS|">Internship Management System</title>
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<header th:fragment="navigation(active)" class="site-header">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <nav class="nav-inner" aria-label="Main navigation">
+        <a class="wordmark" th:href="@{/}" aria-label="IMS home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>IMS</a>
+        <div class="nav-links">
+            <a th:href="@{/offers}" th:attr="aria-current=${active == 'offers' ? 'page' : null}">Offers</a>
+            <a th:href="@{/applications}" th:attr="aria-current=${active == 'applications' ? 'page' : null}">Applications</a>
+            <a th:href="@{/documents}" th:attr="aria-current=${active == 'documents' ? 'page' : null}">Documents</a>
+            <a th:href="@{/internships}" th:attr="aria-current=${active == 'internships' ? 'page' : null}">Internships</a>
+            <a th:href="@{/organizations}" th:attr="aria-current=${active == 'organizations' ? 'page' : null}">Organization</a>
+        </div>
+        <a class="nav-login" th:href="@{/login}" th:unless="${signedIn == true}">Log in</a>
+    </nav>
+    <aside class="preview-controls" aria-label="Preview states" th:if="${previewUrls != null}">
+        <span>Frontend preview</span>
+        <a th:href="${previewUrls['populated']}" th:attr="aria-current=${previewState == 'populated' ? 'true' : null}">Sample data</a>
+        <a th:href="${previewUrls['empty']}" th:attr="aria-current=${previewState == 'empty' ? 'true' : null}">Empty</a>
+        <a th:href="${previewUrls['error']}" th:attr="aria-current=${previewState == 'error' ? 'true' : null}">Error</a>
+    </aside>
+</header>
+<div th:fragment="feedback()">
+    <p class="notice notice-success" role="status" th:if="${successMessage}" th:text="${successMessage}"></p>
+    <p class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+</div>
+<p th:fragment="fieldError(name)" class="field-error" th:id="|${name}-error|"
+   th:hidden="${fieldErrors == null or fieldErrors[name] == null}" th:text="${fieldErrors?.get(name)}"></p>
+<span th:fragment="status(value)" class="status-chip" th:if="${value != null}"
+      th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(value.toString(), '_', ' ')))}"></span>
+<div th:fragment="formActions(label, cancelUrl)" class="actions">
+    <button class="btn btn-primary" type="submit" th:text="${label}">Save</button>
+    <a class="btn btn-secondary" th:href="${cancelUrl}">Cancel</a>
+</div>
+<footer th:fragment="footer()" class="site-footer">
+    <span>IMS</span> Internship Management System
+</footer>
+</body>
+</html>

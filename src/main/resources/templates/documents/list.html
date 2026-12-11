@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('My documents')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('documents')}"></header>
+<main id="main-content" class="page-shell">
+    <div class="page-heading"><h1>My documents</h1></div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <section class="panel" aria-labelledby="upload-heading">
+        <h2 id="upload-heading">Upload a PDF</h2>
+        <form method="post" th:action="@{/documents}" enctype="multipart/form-data" class="form-grid">
+            <div class="field">
+                <label for="type">Document type</label>
+                <select id="type" name="type" required th:attr="aria-invalid=${fieldErrors?.get('type') != null ? 'true' : null}, aria-describedby=${fieldErrors?.get('type') != null ? 'type-error' : null}">
+                    <option value="CV">CV</option>
+                    <option value="SUPPORTING" th:selected="${formValues?.get('type') == 'SUPPORTING'}">Supporting document</option>
+                </select>
+                <span th:replace="~{fragments/layout :: fieldError('type')}"></span>
+            </div>
+            <div class="field">
+                <label for="file">PDF file</label>
+                <input id="file" name="file" type="file" accept="application/pdf,.pdf" required th:attr="aria-invalid=${fieldErrors?.get('file') != null ? 'true' : null}, aria-describedby=${fieldErrors?.get('file') != null ? 'file-error' : null}">
+                <span th:replace="~{fragments/layout :: fieldError('file')}"></span>
+            </div>
+            <div><button type="submit" class="btn btn-primary">Upload document</button></div>
+        </form>
+    </section>
+    <section aria-labelledby="files-heading">
+        <h2 id="files-heading">Saved documents</h2>
+        <p class="panel empty-state" th:if="${#lists.isEmpty(documents)}">You haven’t uploaded any documents yet.</p>
+        <article class="panel" th:each="doc : ${documents}">
+            <p class="eyebrow" th:text="${doc.type.toString() == 'CV' ? 'CV' : 'Supporting document'}"></p>
+            <h3><a th:href="@{/documents/{id}(id=${doc.id})}" th:text="${doc.fileName}"></a></h3>
+            <p th:if="${doc.currentCv == true}"><span th:replace="~{fragments/layout :: status('Current CV')}"></span></p>
+            <form th:if="${doc.type.toString() == 'CV' and doc.currentCv != true}" method="post"
+                  th:action="@{/documents/{id}/current-cv(id=${doc.id})}">
+                <button type="submit" class="btn btn-secondary" th:attr="aria-label=|Set ${doc.fileName} as current CV|">Set as current CV</button>
+            </form>
+            <form th:if="${doc.canDelete == true}" method="post" th:action="@{/documents/{id}/delete(id=${doc.id})}">
+                <button type="submit" class="btn btn-secondary" th:attr="aria-label=|Delete ${doc.fileName}|">Delete</button>
+            </form>
+        </article>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Publish an offer')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('offers')}"></header>
+<main id="main-content" class="page-shell">
+    <a th:href="@{/offers}">Back to offers</a>
+    <div class="page-heading"><h1>Publish an offer</h1></div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <form method="post" th:action="@{/offers}" class="panel form-grid">
+        <div class="field">
+            <label for="title">Internship title</label>
+            <input id="title" name="title" required th:value="${formValues?.get('title')}" th:attr="aria-invalid=${fieldErrors?.get('title') != null ? 'true' : null}, aria-describedby=${fieldErrors?.get('title') != null ? 'title-error' : null}">
+            <span th:replace="~{fragments/layout :: fieldError('title')}"></span>
+        </div>
+        <div class="field">
+            <label for="location">Location</label>
+            <input id="location" name="location" required th:value="${formValues?.get('location')}" th:attr="aria-invalid=${fieldErrors?.get('location') != null ? 'true' : null}, aria-describedby=${fieldErrors?.get('location') != null ? 'location-error' : null}">
+            <span th:replace="~{fragments/layout :: fieldError('location')}"></span>
+        </div>
+        <div class="field">
+            <label for="description">Internship description</label>
+            <textarea id="description" name="description" rows="5" required th:text="${formValues?.get('description')}" th:attr="aria-invalid=${fieldErrors?.get('description') != null ? 'true' : null}, aria-describedby=${fieldErrors?.get('description') != null ? 'description-error' : null}"></textarea>
+            <span th:replace="~{fragments/layout :: fieldError('description')}"></span>
+        </div>
+        <div class="field">
+            <label for="deadline">Application deadline</label>
+            <input id="deadline" type="date" name="deadline" required th:value="${formValues?.get('deadline')}" th:attr="aria-invalid=${fieldErrors?.get('deadline') != null ? 'true' : null}, aria-describedby=${fieldErrors?.get('deadline') != null ? 'deadline-error' : null}">
+            <span th:replace="~{fragments/layout :: fieldError('deadline')}"></span>
+        </div>
+        <div th:replace="~{fragments/layout :: formActions('Publish offer', @{/offers})}"></div>
+    </form>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Internship offers')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('offers')}"></header>
+<main id="main-content" class="page-shell">
+    <div class="page-heading">
+        <h1>Internship offers</h1>
+        <a class="btn btn-primary" th:if="${canPublish == true}" th:href="@{/offers/new}">Publish an offer</a>
+    </div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <form method="get" th:action="@{/offers}" class="panel form-grid" role="search" aria-label="Filter internship offers">
+        <div class="field">
+            <label for="q">Search offers</label>
+            <input type="search" id="q" name="q" placeholder="Title or company" th:value="${formValues?.get('q')}">
+        </div>
+        <div class="field">
+            <label for="location">Location</label>
+            <input id="location" name="location" th:value="${formValues?.get('location')}">
+        </div>
+        <div><button type="submit" class="btn btn-primary">Search</button>
+            <a class="btn btn-secondary" th:if="${!#strings.isEmpty(formValues?.get('q')) or !#strings.isEmpty(formValues?.get('location'))}" th:href="@{/offers}">Clear filters</a>
+        </div>
+    </form>
+    <section aria-labelledby="results-heading">
+        <h2 id="results-heading">Open offers</h2>
+        <p class="panel empty-state" th:if="${#lists.isEmpty(offers)}">No open offers found.</p>
+        <article class="panel" th:each="item : ${offers}">
+            <p class="eyebrow" th:text="${item.companyName}"></p>
+            <h3><a th:href="@{/offers/{id}(id=${item.id})}" th:text="${item.title}"></a></h3>
+            <p th:text="${item.location}"></p>
+            <p th:if="${item.deadline != null}">Apply by <time th:text="${item.deadline}"></time></p>
+        </article>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>

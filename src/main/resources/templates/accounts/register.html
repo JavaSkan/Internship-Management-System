@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Create an account')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('accounts')}"></header>
+<main class="page-shell" id="main-content">
+    <div class="page-heading">
+        <p class="eyebrow">Account access</p>
+        <h1>Create an account</h1>
+    </div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <form class="panel form-grid" method="post" th:action="@{/register}">
+        <div class="field">
+            <label for="name">Full name</label>
+            <input id="name" name="name" autocomplete="name" required th:value="${formValues?.get('name')}"
+                   th:attr="aria-invalid=${fieldErrors?.containsKey('name') == true},
+                   aria-describedby=${fieldErrors?.containsKey('name') == true ? 'name-error' : null}">
+            <div th:replace="~{fragments/layout :: fieldError('name')}"></div>
+        </div>
+        <div class="field">
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" autocomplete="email" required th:value="${formValues?.get('email')}"
+                   th:attr="aria-invalid=${fieldErrors?.containsKey('email') == true},
+                   aria-describedby=${fieldErrors?.containsKey('email') == true ? 'email-error' : null}">
+            <div th:replace="~{fragments/layout :: fieldError('email')}"></div>
+        </div>
+        <div class="field">
+            <label for="accountType">Account type</label>
+            <select id="accountType" name="accountType" required th:attr="aria-invalid=${fieldErrors?.containsKey('accountType') == true},
+                    aria-describedby=${fieldErrors?.containsKey('accountType') == true ? 'accountType-error' : null}">
+                <option value="">Choose an account type</option>
+                <option th:each="type : ${accountTypes}" th:value="${type.value}" th:text="${type.label}"
+                        th:selected="${type.value == formValues?.get('accountType')}"></option>
+            </select>
+            <div th:replace="~{fragments/layout :: fieldError('accountType')}"></div>
+        </div>
+        <div class="field" th:if="${!#lists.isEmpty(organizations)}">
+            <label for="organizationId">Affiliated organization</label>
+            <select id="organizationId" name="organizationId" th:attr="aria-invalid=${fieldErrors?.containsKey('organizationId') == true},
+                    aria-describedby=${fieldErrors?.containsKey('organizationId') == true ? 'organizationId-error' : null}">
+                <option value="">Select if applicable</option>
+                <option th:each="org : ${organizations}" th:value="${org.id}" th:text="${org.name}"
+                        th:selected="${#strings.toString(org.id) == formValues?.get('organizationId')}"></option>
+            </select>
+            <div th:replace="~{fragments/layout :: fieldError('organizationId')}"></div>
+        </div>
+        <div class="field">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="new-password" required
+                   th:attr="aria-invalid=${fieldErrors?.containsKey('password') == true},
+                   aria-describedby=${fieldErrors?.containsKey('password') == true ? 'password-error' : null}">
+            <div th:replace="~{fragments/layout :: fieldError('password')}"></div>
+        </div>
+        <p th:if="${#lists.isEmpty(accountTypes)}">Registration is unavailable until account types are loaded.</p>
+        <div><button type="submit" class="btn btn-primary" th:disabled="${#lists.isEmpty(accountTypes)}">Create account</button></div>
+    </form>
+    <p>Already registered? <a th:href="@{/login}">Sign in</a></p>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>

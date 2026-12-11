@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Create organization')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('organizations')}"></header>
+<main class="page-shell" id="main-content">
+    <div class="page-heading">
+        <p class="eyebrow">Organization</p>
+        <h1>Create organization</h1>
+        <p th:if="${organizationType}" th:text="|Organization type: ${organizationType}|"></p>
+    </div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <form class="panel form-grid" method="post" th:action="@{/organizations}">
+        <div class="field">
+            <label for="name">Organization name</label>
+            <input id="name" name="name" required autocomplete="organization" th:value="${formValues?.get('name')}"
+                   th:attr="aria-invalid=${fieldErrors?.containsKey('name') == true},
+                   aria-describedby=${fieldErrors?.containsKey('name') == true ? 'name-error' : null}">
+            <div th:replace="~{fragments/layout :: fieldError('name')}"></div>
+        </div>
+        <div class="field">
+            <label for="description">Description</label>
+            <textarea id="description" name="description" rows="5" th:text="${formValues?.get('description')}"
+                      th:attr="aria-invalid=${fieldErrors?.containsKey('description') == true},
+                   aria-describedby=${fieldErrors?.containsKey('description') == true ? 'description-error' : null}"></textarea>
+            <div th:replace="~{fragments/layout :: fieldError('description')}"></div>
+        </div>
+        <div th:replace="~{fragments/layout :: formActions('Create organization', @{/organizations})}"></div>
+    </form>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>

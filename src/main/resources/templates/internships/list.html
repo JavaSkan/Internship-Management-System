@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Internships')}"><title>Internships</title></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('internships')}"></header>
+<main class="page-shell" id="main-content">
+    <div class="page-heading"><h1>Internships</h1></div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <section class="panel empty-state" th:if="${#lists.isEmpty(internships)}">
+        <h2>No internships yet</h2>
+        <p>An internship appears here after the university approves an application.</p>
+        <a th:href="@{/applications}">View applications</a>
+    </section>
+    <div class="panel table-responsive" th:unless="${#lists.isEmpty(internships)}">
+        <table class="table align-middle">
+            <caption class="visually-hidden">Internships and placement dates</caption>
+            <thead><tr><th scope="col">Internship</th><th scope="col">Company</th><th scope="col">Starts</th><th scope="col">Ends</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+            <tr th:each="item : ${internships}">
+                <th scope="row"><a th:href="@{/internships/{id}(id=${item.id})}" th:text="${item.offerTitle}"></a></th>
+                <td th:text="${item.companyName}"></td>
+                <td th:text="${item.startDate}"></td>
+                <td th:text="${item.endDate}"></td>
+                <td><span th:replace="~{fragments/layout :: status(${item.status})}"></span></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>

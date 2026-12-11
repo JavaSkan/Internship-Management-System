@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('My organization')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navigation('organizations')}"></header>
+<main class="page-shell" id="main-content">
+    <div class="page-heading">
+        <p class="eyebrow">Organization</p>
+        <h1 th:text="${organization == null ? 'My organization' : organization.name}">My organization</h1>
+    </div>
+    <div th:replace="~{fragments/layout :: feedback()}"></div>
+    <section class="panel empty-state" th:if="${organization == null}">
+        <h2>No organization yet</h2>
+        <p>There is no company or university page associated with your account.</p>
+        <a th:if="${canCreateOrganization == true}" class="btn btn-primary" th:href="@{/organizations/new}">Create organization</a>
+    </section>
+    <section class="panel" th:if="${organization != null}">
+        <p class="eyebrow" th:text="${organization.type}"></p>
+        <h2>About this organization</h2>
+        <p th:text="${#strings.isEmpty(organization.description) ? 'No description provided.' : organization.description}"></p>
+        <a th:if="${canVerifyMembers == true}" class="btn btn-secondary" th:href="@{/organizations/members}">Review member requests</a>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer()}"></footer>
+</body>
+</html>
