@@ -1,7 +1,14 @@
 package Internship.Management.System.offer;
 
+import Internship.Management.System.account.AccountStatus;
+import Internship.Management.System.account.CompanyAdmin;
 import Internship.Management.System.account.CompanyRecruiter;
+import Internship.Management.System.account.Student;
+import Internship.Management.System.account.User;
 import Internship.Management.System.application.Application;
+import Internship.Management.System.application.ApplicationStatus;
+import Internship.Management.System.notification.INotificationManagement;
+import Internship.Management.System.notification.INotificationManagement.OfferEvent;
 import Internship.Management.System.internship.InternshipType;
 import Internship.Management.System.organization.Company;
 import Internship.Management.System.organization.University;
@@ -11,14 +18,25 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 @DataJpaTest(showSql = false, properties = {
         "spring.jpa.hibernate.ddl-auto=create-drop",
@@ -26,6 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.sql.init.mode=never"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import({OfferControl.class, OfferNotificationListener.class})
 @EnabledIfEnvironmentVariable(
         named = "IMS_OFFER_TEST_DB_URL",
         matches = "jdbc:postgresql://(?:localhost|127\\.0\\.0\\.1)(?::\\d+)?/ims_offer_test"
@@ -38,6 +57,15 @@ class OfferRepositoryTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    @Autowired
+    private IOfferManagement control;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @MockitoBean
+    private INotificationManagement notifications;
 
     @DynamicPropertySource
     static void useIsolatedDatabase(DynamicPropertyRegistry registry) {
@@ -248,6 +276,203 @@ class OfferRepositoryTest {
         assertThat(repository.findMatchingOpenOffers("%unmatched%", null, null)).isEmpty();
     }
 
+    @Test
+    void archivesAcrossTablesAndRetainsApprovedHistory() {
+        var company = persistCompany(1L);
+        var recruiter = persistActiveRecruiter(company);
+        var offer = repository.save(publishedOffer(company, recruiter));
+        persistApplication(10L, offer, ApplicationStatus.STUDENT_CONFIRMED)
+                .reserveDates(offer.getStartDate(), offer.getEndDate());
+        persistApplication(11L, offer, ApplicationStatus.APPROVED);
+        var university = new University();
+        university.setUniversityId(1L);
+        university.getRepostedOffers().add(offer);
+        entityManager.persist(university);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(control.deleteOffer(recruiter.getUserId()::toString, offer.getOfferId(), true))
+                .isEqualTo(IOfferManagement.Removal.ARCHIVED);
+        entityManager.flush();
+        entityManager.clear();
+
+        var archived = repository.findById(offer.getOfferId()).orElseThrow();
+        assertThat(archived.getStatus()).isEqualTo(OfferStatus.ARCHIVED);
+        assertThat(archived.getApplications()).hasSize(2);
+        var cancelled = entityManager.find(Application.class, 10L);
+        assertThat(cancelled.getStatus()).isEqualTo(ApplicationStatus.CANCELLED);
+        assertThat(cancelled.getReservedStartDate()).isNull();
+        assertThat(cancelled.getReservedEndDate()).isNull();
+        assertThat(entityManager.find(Application.class, 11L).getStatus()).isEqualTo(ApplicationStatus.APPROVED);
+        assertThat(entityManager.find(University.class, 1L).getRepostedOffers()).isEmpty();
+        assertThat(repository.findOpenOffers()).isEmpty();
+    }
+
+    @Test
+    void accountAndCompanyCleanupPersistNullableReferencesAndRemoveReposts() {
+        var company = persistCompany(1L);
+        var departing = persistActiveRecruiter(company);
+        var remaining = persistActiveRecruiter(company);
+        var retained = publishedOffer(company, departing);
+        retained.reassignTo(remaining);
+        repository.save(retained);
+        var disposable = publishedOffer(company, departing);
+        disposable.setOriginalAuthor(null);
+        repository.save(disposable);
+        persistApplication(10L, retained, ApplicationStatus.APPROVED);
+        var university = new University();
+        university.setUniversityId(1L);
+        university.getRepostedOffers().addAll(List.of(retained, disposable));
+        entityManager.persist(university);
+        entityManager.flush();
+        entityManager.clear();
+
+        control.detachRecruiterReferences(departing.getUserId());
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(repository.findById(retained.getOfferId()).orElseThrow().getOriginalAuthor()).isNull();
+        assertThat(repository.findById(retained.getOfferId()).orElseThrow().getAssignedRecruiter().getUserId())
+                .isEqualTo(remaining.getUserId());
+        assertThat(repository.findById(disposable.getOfferId()).orElseThrow().getAssignedRecruiter()).isNull();
+        control.removeCompanyOffers(1L);
+        entityManager.flush();
+        entityManager.clear();
+
+        var historical = repository.findById(retained.getOfferId()).orElseThrow();
+        assertThat(historical.getStatus()).isEqualTo(OfferStatus.ARCHIVED);
+        assertThat(historical.getCompany()).isNull();
+        assertThat(historical.getAssignedRecruiter()).isNull();
+        assertThat(repository.findById(disposable.getOfferId())).isEmpty();
+        assertThat(entityManager.find(Application.class, 10L).getOffer().getOfferId()).isEqualTo(retained.getOfferId());
+        assertThat(entityManager.find(University.class, 1L).getRepostedOffers()).isEmpty();
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void batchAssignmentsAndNotificationsRespectTheDatabaseCommitBoundary() {
+        var transaction = new TransactionTemplate(transactionManager);
+        var company = new Company();
+        company.setCompanyId(901L);
+        var admin = new CompanyAdmin();
+        activate(admin);
+        company.assignAdministrator(admin);
+        var original = new CompanyRecruiter();
+        activate(original);
+        original.setCompany(company);
+        var target = new CompanyRecruiter();
+        activate(target);
+        target.setCompany(company);
+        var ids = transaction.execute(status -> {
+            entityManager.persist(admin);
+            entityManager.persist(company);
+            entityManager.persist(original);
+            entityManager.persist(target);
+            return List.of(repository.save(publishedOffer(company, original)).getOfferId(),
+                    repository.save(publishedOffer(company, original)).getOfferId());
+        });
+
+        try {
+            var options = control.getReassignmentOptions(admin.getUserId()::toString);
+            assertThat(options.recruiterIds()).containsExactlyInAnyOrder(original.getUserId(), target.getUserId());
+            assertThat(options.offers()).extracting(OfferView::offerId).containsExactlyInAnyOrderElementsOf(ids);
+            assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+                control.reassignOffers(admin.getUserId()::toString, ids, target.getUserId());
+                repository.flush();
+                verifyNoInteractions(notifications);
+                throw new IllegalStateException("rollback batch");
+            })).hasMessage("rollback batch");
+            verifyNoInteractions(notifications);
+            assertThat(repository.findAllById(ids)).extracting(InternshipOffer::getAssignedRecruiter)
+                    .extracting(User::getUserId).containsExactly(original.getUserId(), original.getUserId());
+
+            control.reassignOffers(admin.getUserId()::toString, ids, target.getUserId());
+            assertThat(repository.findAllById(ids)).extracting(InternshipOffer::getAssignedRecruiter)
+                    .extracting(User::getUserId).containsExactly(target.getUserId(), target.getUserId());
+            assertThat(repository.findAllById(ids)).extracting(InternshipOffer::getOriginalAuthor)
+                    .extracting(User::getUserId).containsExactly(original.getUserId(), original.getUserId());
+            verify(notifications).notifyUser(target.getUserId(), OfferEvent.OFFERS_REASSIGNED, ids);
+        } finally {
+            transaction.executeWithoutResult(status -> {
+                repository.deleteAllById(ids);
+                entityManager.remove(entityManager.find(CompanyRecruiter.class, original.getUserId()));
+                entityManager.remove(entityManager.find(CompanyRecruiter.class, target.getUserId()));
+                entityManager.remove(entityManager.find(Company.class, company.getCompanyId()));
+                entityManager.remove(entityManager.find(CompanyAdmin.class, admin.getUserId()));
+            });
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void publicationNotifiesCurrentFollowersOnceAfterCommitAndSkipsRollback() {
+        var transaction = new TransactionTemplate(transactionManager);
+        var company = new Company();
+        company.setCompanyId(902L);
+        var recruiter = new CompanyRecruiter();
+        activate(recruiter);
+        recruiter.setCompany(company);
+        var follower = new Student();
+        activate(follower);
+        var formerFollower = new Student();
+        activate(formerFollower);
+        transaction.executeWithoutResult(status -> {
+            entityManager.persist(follower);
+            entityManager.persist(formerFollower);
+            company.addFollower(follower);
+            company.addFollower(follower);
+            company.addFollower(formerFollower);
+            company.removeFollower(formerFollower);
+            entityManager.persist(company);
+            entityManager.persist(recruiter);
+        });
+
+        try {
+            var details = validDetails();
+            assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+                control.publishOffer(recruiter.getUserId()::toString, details);
+                verifyNoInteractions(notifications);
+                throw new IllegalStateException("rollback publication");
+            })).hasMessage("rollback publication");
+            verifyNoInteractions(notifications);
+            assertThat(repository.findByCompany_CompanyId(company.getCompanyId())).isEmpty();
+
+            var saved = control.publishOffer(recruiter.getUserId()::toString, details);
+            verify(notifications).notifyUser(follower.getUserId(), OfferEvent.OFFER_PUBLISHED, List.of(saved.offerId()));
+            verifyNoMoreInteractions(notifications);
+        } finally {
+            transaction.executeWithoutResult(status -> {
+                repository.deleteAll(repository.findByCompany_CompanyId(company.getCompanyId()));
+                entityManager.remove(entityManager.find(CompanyRecruiter.class, recruiter.getUserId()));
+                entityManager.remove(entityManager.find(Company.class, company.getCompanyId()));
+                entityManager.remove(entityManager.find(Student.class, follower.getUserId()));
+                entityManager.remove(entityManager.find(Student.class, formerFollower.getUserId()));
+            });
+        }
+    }
+
+    private Application persistApplication(Long id, InternshipOffer offer, ApplicationStatus status) {
+        var application = new Application();
+        application.setApplicationId(id);
+        application.setOffer(offer);
+        application.setStatus(status);
+        entityManager.persist(application);
+        return application;
+    }
+
+    private CompanyRecruiter persistActiveRecruiter(Company company) {
+        var recruiter = new CompanyRecruiter();
+        activate(recruiter);
+        recruiter.setCompany(company);
+        entityManager.persist(recruiter);
+        return recruiter;
+    }
+
+    private static void activate(User user) {
+        user.setUserId(UUID.randomUUID());
+        user.setAccountStatus(AccountStatus.ACTIVE);
+        user.setEmailVerified(true);
+    }
+
     private Company persistCompany(Long companyId) {
         var company = new Company();
         company.setCompanyId(companyId);
@@ -263,6 +488,12 @@ class OfferRepositoryTest {
     }
 
     private InternshipOffer publishedOffer(Company company, CompanyRecruiter recruiter) {
+        var offer = new InternshipOffer(validDetails(), recruiter, company);
+        offer.publish();
+        return offer;
+    }
+
+    private static OfferDetails validDetails() {
         var details = new OfferDetails();
         details.setTitle("Backend internship");
         details.setDescription("Build repository queries.");
@@ -272,8 +503,6 @@ class OfferRepositoryTest {
         details.setStartDate(LocalDate.now().plusDays(1));
         details.setEndDate(details.getStartDate().plusMonths(3));
 
-        var offer = new InternshipOffer(details, recruiter, company);
-        offer.publish();
-        return offer;
+        return details;
     }
 }

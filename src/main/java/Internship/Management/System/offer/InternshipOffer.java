@@ -60,7 +60,7 @@ public class InternshipOffer {
     @Column(nullable = false)
     private OfferStatus status;
 
-    // so just that archived offers survive company deletion by permitting a null company, same logic for the 2 attributes below
+    // Archived offers may outlive their company, author, and assigned recruiter.
 
     @ManyToOne(fetch = FetchType.LAZY, optional = true)
     @JoinColumn(name = "company_id", nullable = true)
@@ -83,18 +83,32 @@ public class InternshipOffer {
     protected InternshipOffer() {
     }
 
-    //BUILDER PATTERN NEEDED ?????????????????
     public InternshipOffer(OfferDetails details, CompanyRecruiter recruiter, Company company) {
-        this.title = details.getTitle();
-        this.description = details.getDescription();
-        this.requirements = details.getRequirements();
-        this.location = details.getLocation();
-        this.internshipType = details.getInternshipType();
-        this.startDate = details.getStartDate();
-        this.endDate = details.getEndDate();
+        copyDetails(details);
         this.originalAuthor = recruiter;
         this.assignedRecruiter = recruiter;
         this.company = company;
+    }
+
+    public void editOfferDetails(OfferDetails details) {
+        if (status == OfferStatus.ARCHIVED) {
+            throw new IllegalStateException("Archived offers cannot be edited.");
+        }
+        copyDetails(details);
+    }
+
+    private void copyDetails(OfferDetails details) {
+        title = details.getTitle();
+        description = details.getDescription();
+        requirements = details.getRequirements();
+        location = details.getLocation();
+        internshipType = details.getInternshipType();
+        startDate = details.getStartDate();
+        endDate = details.getEndDate();
+    }
+
+    public void archive() {
+        status = OfferStatus.ARCHIVED;
     }
 
     public void publish() {

@@ -31,6 +31,10 @@ public class University {
         this.universityId = universityId;
     }
 
+    public void removeOfferLink(InternshipOffer offer) {
+        repostedOffers.remove(offer);
+    }
+
     public Set<InternshipOffer> getRepostedOffers() {
         return repostedOffers;
     }

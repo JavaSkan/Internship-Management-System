@@ -1,12 +1,19 @@
 package Internship.Management.System.offer;
 
 import Internship.Management.System.account.AccountStatus;
+import Internship.Management.System.account.CompanyAdmin;
 import Internship.Management.System.account.CompanyRecruiter;
 import Internship.Management.System.account.Student;
 import Internship.Management.System.account.User;
 import Internship.Management.System.account.UserRepository;
+import Internship.Management.System.application.Application;
+import Internship.Management.System.application.ApplicationStatus;
 import Internship.Management.System.internship.InternshipType;
+import Internship.Management.System.notification.INotificationManagement.OfferEvent;
 import Internship.Management.System.organization.Company;
+import Internship.Management.System.organization.CompanyRepository;
+import Internship.Management.System.organization.University;
+import Internship.Management.System.organization.UniversityRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,12 +30,16 @@ import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -39,6 +50,12 @@ class OfferControlTest {
 
     @Mock
     private UserRepository users;
+
+    @Mock
+    private CompanyRepository companies;
+
+    @Mock
+    private UniversityRepository universities;
 
     @Mock
     private ApplicationEventPublisher events;
@@ -250,6 +267,320 @@ class OfferControlTest {
             assertThat(view.status()).isEqualTo(OfferStatus.CLOSED);
             assertThat(view.companyId()).isEqualTo(7L);
         });
+    }
+
+    @Test
+    void editsAnOfferWithReservedDatesWhenTheDatesStayUnchanged() {
+        var recruiter = activeRecruiter();
+        var offer = numberedOffer(1L, recruiter);
+        var caller = authenticatedAs(recruiter);
+        when(offers.findById(1L)).thenReturn(Optional.of(offer));
+        when(offers.findForUpdate(1L)).thenReturn(Optional.of(offer));
+        offer.getApplications().add(application(ApplicationStatus.STUDENT_CONFIRMED, activeStudent()));
+        var publishedAt = offer.getPublishedAt();
+        var changes = validDetails();
+        changes.setStartDate(offer.getStartDate());
+        changes.setEndDate(offer.getEndDate());
+        changes.setTitle("New title");
+
+        var management = control.getManagementDetails(caller, 1L);
+        assertThat(management.datesLocked()).isTrue();
+        assertThat(management.applicationCount()).isEqualTo(1);
+        var edited = control.editOffer(caller, 1L, changes);
+
+        assertThat(edited.title()).isEqualTo("New title");
+        assertThat(edited.offerId()).isEqualTo(1L);
+        assertThat(edited.publishedAt()).isEqualTo(publishedAt);
+        assertThat(edited.status()).isEqualTo(OfferStatus.OPEN);
+        assertThat(offer.getOriginalAuthor()).isSameAs(recruiter);
+        assertThat(offer.getAssignedRecruiter()).isSameAs(recruiter);
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void rejectsInvalidEditsAndReservedDateChangesWithoutMutatingTheOffer() {
+        var recruiter = activeRecruiter();
+        var offer = numberedOffer(1L, recruiter);
+        var caller = authenticatedAs(recruiter);
+        when(offers.findForUpdate(1L)).thenReturn(Optional.of(offer));
+        var changes = validDetails();
+        changes.setDescription("");
+        assertThatThrownBy(() -> control.editOffer(caller, 1L, changes))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        changes.setDescription("Changed description");
+        changes.setStartDate(offer.getStartDate().plusDays(7));
+        offer.getApplications().add(application(ApplicationStatus.STUDENT_CONFIRMED, activeStudent()));
+        assertThatThrownBy(() -> control.editOffer(caller, 1L, changes))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(offer.getDescription()).isEqualTo("Build a Spring service");
+        assertThat(offer.getStartDate()).isBefore(changes.getStartDate());
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void recruiterCanReadPublicDetailsButCannotManageAnotherRecruitersOffer() {
+        var offer = numberedOffer(1L, activeRecruiter());
+        var caller = authenticatedAs(activeRecruiter());
+        when(offers.findById(1L)).thenReturn(Optional.of(offer));
+        when(offers.findForUpdate(1L)).thenReturn(Optional.of(offer));
+
+        assertThat(control.getOpenOfferDetails(caller, 1L)).isPresent();
+        assertThatThrownBy(() -> control.getManagementDetails(caller, 1L)).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> control.editOffer(caller, 1L, validDetails())).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> control.closeOffer(caller, 1L)).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> control.deleteOffer(caller, 1L, true)).isInstanceOf(SecurityException.class);
+        assertThat(offer.getStatus()).isEqualTo(OfferStatus.OPEN);
+        verify(offers, never()).delete(any(InternshipOffer.class));
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void onlyOpenOffersCanCloseAndOnlyClosedOffersCanReopen() {
+        var recruiter = activeRecruiter();
+        var offer = numberedOffer(1L, recruiter);
+        var caller = authenticatedAs(recruiter);
+        when(offers.findForUpdate(1L)).thenReturn(Optional.of(offer));
+
+        assertThatThrownBy(() -> control.reopenOffer(caller, 1L)).isInstanceOf(IllegalStateException.class);
+        assertThat(control.closeOffer(caller, 1L).status()).isEqualTo(OfferStatus.CLOSED);
+        assertThatThrownBy(() -> control.closeOffer(caller, 1L)).isInstanceOf(IllegalStateException.class);
+        assertThat(control.reopenOffer(caller, 1L).status()).isEqualTo(OfferStatus.OPEN);
+        offer.archive();
+        assertThatThrownBy(() -> control.reopenOffer(caller, 1L)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> control.editOffer(caller, 1L, validDetails())).isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void deletesConfirmedUnreferencedOfferAndRemovesItsReposts() {
+        var recruiter = activeRecruiter();
+        var offer = numberedOffer(1L, recruiter);
+        var university = repost(offer);
+        var caller = authenticatedAs(recruiter);
+        when(offers.findForUpdate(1L)).thenReturn(Optional.of(offer));
+
+        assertThatThrownBy(() -> control.deleteOffer(caller, 1L, false)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(university.getRepostedOffers()).containsExactly(offer);
+        assertThat(control.deleteOffer(caller, 1L, true)).isEqualTo(IOfferManagement.Removal.DELETED);
+        assertThat(university.getRepostedOffers()).isEmpty();
+        verify(offers).delete(offer);
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void archivesReferencedOfferCancelsUnresolvedApplicationsAndNotifiesEachStudentOnce() {
+        var recruiter = activeRecruiter();
+        var offer = numberedOffer(1L, recruiter);
+        var university = repost(offer);
+        var caller = authenticatedAs(recruiter);
+        var student = activeStudent();
+        var pending = application(ApplicationStatus.PENDING, student);
+        var confirmed = application(ApplicationStatus.STUDENT_CONFIRMED, student);
+        var approved = application(ApplicationStatus.APPROVED, student);
+        var rejected = application(ApplicationStatus.REJECTED, student);
+        confirmed.reserveDates(offer.getStartDate(), offer.getEndDate());
+        offer.getApplications().addAll(List.of(pending, confirmed, approved, rejected));
+        when(offers.findForUpdate(1L)).thenReturn(Optional.of(offer));
+
+        assertThat(control.deleteOffer(caller, 1L, true)).isEqualTo(IOfferManagement.Removal.ARCHIVED);
+        assertThat(control.deleteOffer(caller, 1L, true)).isEqualTo(IOfferManagement.Removal.ARCHIVED);
+        assertThat(offer.getStatus()).isEqualTo(OfferStatus.ARCHIVED);
+        assertThat(offer.getApplications()).containsExactly(pending, confirmed, approved, rejected);
+        assertThat(pending.getStatus()).isEqualTo(ApplicationStatus.CANCELLED);
+        assertThat(confirmed.getStatus()).isEqualTo(ApplicationStatus.CANCELLED);
+        assertThat(confirmed.getReservedStartDate()).isNull();
+        assertThat(confirmed.getReservedEndDate()).isNull();
+        assertThat(approved.getStatus()).isEqualTo(ApplicationStatus.APPROVED);
+        assertThat(rejected.getStatus()).isEqualTo(ApplicationStatus.REJECTED);
+        assertThat(university.getRepostedOffers()).isEmpty();
+        verify(offers, never()).delete(any(InternshipOffer.class));
+        verify(events).publishEvent(new OfferNotification(OfferEvent.OFFER_ARCHIVED, Set.of(student.getUserId()), List.of(1L)));
+        verifyNoMoreInteractions(events);
+    }
+
+    @Test
+    void reassignsWholeBatchIncludingAnArchivedOrUnassignedOfferAndPreservesAuthorship() {
+        var previous = activeRecruiter();
+        var target = activeRecruiter();
+        var first = numberedOffer(1L, previous);
+        var second = numberedOffer(2L, previous);
+        second.archive();
+        second.setAssignedRecruiter(null);
+        var caller = administratorOf(previous.getCompany());
+        var selection = List.of(1L, 2L);
+        when(users.findById(target.getUserId())).thenReturn(Optional.of(target));
+        when(offers.findAllForUpdate(selection)).thenReturn(List.of(first, second));
+        when(offers.findByCompany_CompanyId(7L)).thenReturn(List.of(first, second));
+        when(users.findEligibleRecruiters(7L)).thenReturn(List.of(target));
+
+        var options = control.getReassignmentOptions(caller);
+        assertThat(options.offers()).hasSize(2);
+        assertThat(options.recruiterIds()).containsExactly(target.getUserId());
+        assertThat(control.reassignOffers(caller, selection, target.getUserId()))
+                .extracting(OfferView::assignedRecruiterId).containsExactly(target.getUserId(), target.getUserId());
+        assertThat(first.getOriginalAuthor()).isSameAs(previous);
+        assertThat(second.getOriginalAuthor()).isSameAs(previous);
+        assertThat(second.getStatus()).isEqualTo(OfferStatus.ARCHIVED);
+        verify(events).publishEvent(new OfferNotification(OfferEvent.OFFERS_REASSIGNED,
+                Set.of(target.getUserId()), selection));
+    }
+
+    @Test
+    void rejectsWrongRoleAndFormerAdministrator() {
+        var recruiter = activeRecruiter();
+        var formerAdmin = activeAdmin();
+        when(companies.findByCurrentAdministrator_UserId(formerAdmin.getUserId())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> control.reassignOffers(authenticatedAs(recruiter), List.of(1L), recruiter.getUserId()))
+                .isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> control.reassignOffers(authenticatedAs(formerAdmin), List.of(1L), recruiter.getUserId()))
+                .isInstanceOf(SecurityException.class);
+        verifyNoInteractions(offers, events);
+    }
+
+    @Test
+    void rejectsIneligibleTargetsAndInvalidOrDuplicateIdsBeforeUpdating() {
+        var recruiter = activeRecruiter();
+        var caller = administratorOf(recruiter.getCompany());
+        var pending = activeRecruiter();
+        pending.setAccountStatus(AccountStatus.PENDING);
+        var outsider = activeRecruiter();
+        outsider.getCompany().setCompanyId(8L);
+        when(users.findById(pending.getUserId())).thenReturn(Optional.of(pending));
+        when(users.findById(outsider.getUserId())).thenReturn(Optional.of(outsider));
+
+        assertThatThrownBy(() -> control.reassignOffers(caller, List.of(1L), pending.getUserId()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> control.reassignOffers(caller, List.of(1L), outsider.getUserId()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> control.reassignOffers(caller, List.of(0L), recruiter.getUserId()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> control.reassignOffers(caller, List.of(1L, 1L), recruiter.getUserId()))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(offers, events);
+    }
+
+    @Test
+    void leavesEarlierOffersUnchangedWhenAnyBatchEntryFailsValidation() {
+        var recruiter = activeRecruiter();
+        var target = activeRecruiter();
+        var caller = administratorOf(recruiter.getCompany());
+        var first = numberedOffer(1L, recruiter);
+        var foreign = numberedOffer(2L, activeRecruiter());
+        foreign.getCompany().setCompanyId(8L);
+        var alreadyAssigned = numberedOffer(3L, target);
+        when(users.findById(target.getUserId())).thenReturn(Optional.of(target));
+        when(offers.findAllForUpdate(List.of(1L, 2L))).thenReturn(List.of(first, foreign));
+        when(offers.findAllForUpdate(List.of(1L, 3L))).thenReturn(List.of(first, alreadyAssigned));
+        when(offers.findAllForUpdate(List.of(1L, 4L))).thenReturn(List.of(first));
+
+        assertThatThrownBy(() -> control.reassignOffers(caller, List.of(1L, 2L), target.getUserId()))
+                .isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> control.reassignOffers(caller, List.of(1L, 3L), target.getUserId()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> control.reassignOffers(caller, List.of(1L, 4L), target.getUserId()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(first.getAssignedRecruiter()).isSameAs(recruiter);
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void accountCleanupDetachesOnlyTheDepartingRecruiterAndChangesNoOfferStatus() {
+        var departing = activeRecruiter();
+        var remaining = activeRecruiter();
+        var authored = numberedOffer(1L, departing);
+        authored.reassignTo(remaining);
+        var assigned = numberedOffer(2L, remaining);
+        assigned.reassignTo(departing);
+        when(offers.findRecruiterReferencesForUpdate(departing.getUserId())).thenReturn(List.of(authored, assigned));
+
+        control.detachRecruiterReferences(departing.getUserId());
+
+        assertThat(authored.getOriginalAuthor()).isNull();
+        assertThat(authored.getAssignedRecruiter()).isSameAs(remaining);
+        assertThat(assigned.getOriginalAuthor()).isSameAs(remaining);
+        assertThat(assigned.getAssignedRecruiter()).isNull();
+        assertThat(assigned.getStatus()).isEqualTo(OfferStatus.OPEN);
+        assertThat(assigned.getCompany()).isSameAs(remaining.getCompany());
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void companyClosureReusesRemovalRulesAndDetachesRetainedOffers() {
+        var recruiter = activeRecruiter();
+        var unreferenced = numberedOffer(1L, recruiter);
+        var retained = numberedOffer(2L, recruiter);
+        var university = repost(retained);
+        var student = activeStudent();
+        var approved = application(ApplicationStatus.APPROVED, student);
+        var pending = application(ApplicationStatus.PENDING, student);
+        retained.getApplications().addAll(List.of(approved, pending));
+        when(offers.findByCompany_CompanyIdOrderByOfferId(7L)).thenReturn(List.of(unreferenced, retained));
+
+        assertThat(control.removeCompanyOffers(7L)).containsExactly(student.getUserId());
+
+        verify(offers).delete(unreferenced);
+        assertThat(retained.getStatus()).isEqualTo(OfferStatus.ARCHIVED);
+        assertThat(retained.getCompany()).isNull();
+        assertThat(retained.getAssignedRecruiter()).isNull();
+        assertThat(retained.getOriginalAuthor()).isNull();
+        assertThat(retained.getApplications()).containsExactly(approved, pending);
+        assertThat(approved.getStatus()).isEqualTo(ApplicationStatus.APPROVED);
+        assertThat(pending.getStatus()).isEqualTo(ApplicationStatus.CANCELLED);
+        assertThat(university.getRepostedOffers()).isEmpty();
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void universityClosureRemovesOnlyThatUniversitysReposts() {
+        var offer = numberedOffer(1L, activeRecruiter());
+        var closing = repost(offer);
+        var remaining = repost(offer);
+        when(universities.findById(1L)).thenReturn(Optional.of(closing));
+
+        control.removeUniversityReposts(1L);
+
+        assertThat(closing.getRepostedOffers()).isEmpty();
+        assertThat(remaining.getRepostedOffers()).containsExactly(offer);
+        assertThat(offer.getRepostingUniversities()).containsExactly(remaining);
+        assertThat(offer.getStatus()).isEqualTo(OfferStatus.OPEN);
+        verifyNoInteractions(offers, events);
+    }
+
+    private Principal administratorOf(Company company) {
+        var admin = activeAdmin();
+        when(companies.findByCurrentAdministrator_UserId(admin.getUserId())).thenReturn(Optional.of(company));
+        return authenticatedAs(admin);
+    }
+
+    private static CompanyAdmin activeAdmin() {
+        var admin = new CompanyAdmin();
+        admin.setUserId(UUID.randomUUID());
+        admin.setAccountStatus(AccountStatus.ACTIVE);
+        admin.setEmailVerified(true);
+        return admin;
+    }
+
+    private static InternshipOffer numberedOffer(Long id, CompanyRecruiter recruiter) {
+        var offer = publishedOffer(recruiter);
+        ReflectionTestUtils.setField(offer, "offerId", id);
+        return offer;
+    }
+
+    private static Application application(ApplicationStatus status, Student student) {
+        var application = new Application();
+        application.setStatus(status);
+        application.setStudent(student);
+        return application;
+    }
+
+    private static University repost(InternshipOffer offer) {
+        var university = new University();
+        university.getRepostedOffers().add(offer);
+        offer.getRepostingUniversities().add(university);
+        return university;
     }
 
     private void rejectPublication(Principal caller) {
