@@ -9,6 +9,10 @@ import java.util.Optional;
 import java.util.Locale;
 import java.util.Objects;
 import org.springframework.dao.DuplicateKeyException;
+import Internship.Management.System.organization.IOrganizationManagement;
+import Internship.Management.System.organization.succession.SuccessionRequest;
+
+
 @Repository
 public class AccountRegistry {
     private final UserRepository users;
@@ -47,6 +51,47 @@ public class AccountRegistry {
                 .map(token -> new TokenAndRegistration(token, token.getPendingRegistration())); //if the operation above succeeds, combine the token and its pending Registration
     }
     public boolean pendingEmailExists(String email) { return pending.existsByEmail(email); }
+    @Transactional(propagation = Propagation.MANDATORY)
+    public RecordedRequest<InstitutionalReviewRequest> recordInstitutionalReviewRequest(User account) {
+        Objects.requireNonNull(account, "Account is required");
+        if (!(account instanceof Student || account instanceof CompanyRecruiter))
+            throw new IllegalArgumentException("Only students and recruiters require institutional review");
+        var context = Objects.requireNonNull(account.getRegistrationContext());
+        var management = organizationManagement();
+        User reviewer = account instanceof Student
+                ? management.getUniversityAdministrator(context.organizationId())
+                : management.getCompanyAdministrator(context.organizationId());
+        requireCurrentReviewer(reviewer);
+        var request = new InstitutionalReviewRequest(account, reviewer);
+        entities.persist(request);
+        entities.flush();
+        return new RecordedRequest<>(request, reviewer);
+    }
+    @Transactional(propagation = Propagation.MANDATORY)
+    public RecordedRequest<SuccessionRequest> recordSuccessionRequest(UniversityAdmin candidate) {
+        Objects.requireNonNull(candidate, "Candidate is required");
+        var context = Objects.requireNonNull(candidate.getRegistrationContext());
+        var management = organizationManagement();
+        var university = Objects.requireNonNull(management.findUniversity(context.organizationId()), "University no longer exists");
+        var reviewer = management.getUniversityAdministrator(context.organizationId());
+        requireCurrentReviewer(reviewer);
+        var request = new SuccessionRequest(candidate, university);
+        entities.persist(request);
+        entities.flush();
+        return new RecordedRequest<>(request, reviewer);
+    }
+    private IOrganizationManagement organizationManagement() {
+        if (!(organizations instanceof IOrganizationManagement management))
+            throw new UnsupportedOperationException("M3 IOrganizationManagement adapter is unavailable");
+        return management;
+    }
+    private void requireCurrentReviewer(User reviewer) {
+        if (reviewer == null || !reviewer.isActive()
+                || (reviewer instanceof CompanyAdmin cadmin && cadmin.getCompany() == null)
+                || (reviewer instanceof UniversityAdmin uadmin && uadmin.getUniversity() == null)
+                || !(reviewer instanceof Administrator))
+            throw new UnsupportedOperationException("Established active organization administrator is unavailable");
+    }
     /**
      * Called only after successful token validation by the future SD02 control.
      * Uses pending data (already hashed), never the plaintext registration DTO.

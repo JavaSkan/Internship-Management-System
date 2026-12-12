@@ -143,6 +143,46 @@ Resume by rechecking branch/status and actual files, then implement M1 P1 contra
 - **Deferred requests:** existing-organization contexts require institutional or succession submission. After the core calls, an explicit unavailable exception rolls the entire transaction back and yields DEPENDENCY_UNAVAILABLE; no partially completed verification is committed. The existing Student/recruiter mapping guards may refuse creation even earlier. New-organization administrators can complete the core successfully without requests. Submission/notifications, resending, SD03 and frontend exposure remain out of scope.
 - **Validation:** compilation and all **52 focused tests** pass (41 existing, 9 workflow unit tests, 2 real local transaction tests). A test-scoped H2 dependency supports unique, in-memory databases constructed directly by the tests: concurrent same-link requests yield exactly one account/success and one ALREADY_REGISTERED; deferred university succession rolls back account insertion and consumedAt, including on retry. These tests never load application/Neon configuration. create-drop DDL is confined to H2 memory; no shared PostgreSQL schema changes or Neon connection were made. PostgreSQL-specific locking behavior remains an eventual integration check.
 
+## SD02 batch 4 / institutional and succession requests (2026-12-12)
+
+- Implemented VerificationControl.determineRegistrationContext(User), requestInstitutionalVerification(User): void and submitSuccessionRequest(UniversityAdmin): SuccessionRequest, integrated after account creation/token invalidation in verifyEmail. The context helper takes explicit User input to keep the singleton control stateless; the diagram does not expand how its context input is supplied. Existing/new organization selection and concrete role determine the branch. Both new-organization admin contexts skip requests and notifications.
+- AccountRegistry.recordInstitutionalReviewRequest(User) returns RecordedRequest<InstitutionalReviewRequest>; recordSuccessionRequest(UniversityAdmin) returns RecordedRequest<SuccessionRequest>. RecordedRequest types the UML response containing the persisted request and responsible admin. Both require the caller's write transaction, resolve the current admin through M3 and reject missing, inactive or unassigned incumbents. Only verified PENDING students/recruiters qualify for institutional review. Request creation never sets ACTIVE or currentAdministrator.
+- InstitutionalReviewRequest is an M1 JPA record entity with UUID identity, unique applicant User reference, reviewer User reference, target organization ID and account type. This is an implementation of the UML's otherwise unexpanded institutional request record; it adds no organization business behavior. SuccessionRequest implements candidate (UniversityAdmin), university (University), status (SuccessionStatus.PENDING), plus persistence UUID/target ID choices. Candidate remains PENDING and is not incumbent. accept/reject retain the UML operations but explicitly throw because SD06 is not authorized here. SuccessionRequestRepository provides a pending-candidate/target/status existence query for later integration; approval/reapplication workflows are not implemented.
+- **Succession persistence is blocked:** University remains an unannotated M3 declaration. Its typed reference is transient; a lifecycle guard refuses request persistence rather than silently losing the required association. M1's candidate reference is mapped. M3 must supply University entity/ID mapping before the university relationship can become a real ManyToOne and this guard can be removed. Student/recruiter account persistence is still blocked by their existing M3 membership guards. No success is committed when any required persistence is unavailable.
+- **Notification:** after the registry flushes the request, the control invokes notifyUser(currentAdmin, "REQUEST_SUBMITTED", RequestSubmitted). The payload contains request UUID, applicant UUID/type and target ID only. Missing notification bean or failed notification storage raises an exception; the outer verification transaction rolls back account, consumption and request. No no-op notification implementation was added. Success requires M5 storage to participate in the same transaction; remote dispatch requires a durable outbox and post-commit delivery, not a pre-commit network send.
+
+### Approved shared declarations and exact integration contract
+
+The user explicitly approved the two interface-only additions below before edits to M3/M5 packages. No external class attributes, entity mappings or business logic were added.
+
+`organization.IOrganizationManagement extends account.registration.RegistrationOrganizations` must provide:
+
+```java
+List<RegistrationOrganizations.Option> listUniversities();
+List<RegistrationOrganizations.Option> listCompanies();
+boolean exists(UserType type, Long organizationId);
+Company findCompany(Long id);
+University findUniversity(Long id);
+CompanyAdmin getCompanyAdministrator(Long companyId);
+UniversityAdmin getUniversityAdministrator(Long universityId);
+```
+
+M3 must expose a single bean implementing IOrganizationManagement for M1's existing RegistrationOrganizations injection. It must resolve actual persisted organizations and their established current administrator for the supplied target ID, in the caller's transaction. Return null for a missing target/admin or fail explicitly; do not return pending successor candidates. Company/University and their IDs, membership and currentAdministrator relationships must be implemented/mapped by M3. The existing scalar target IDs are provenance, not substitutes for these relationships.
+
+`notification.INotificationManagement` requires exactly:
+
+```java
+void notifyUser(User recipient, String event, Object details);
+```
+
+M5 must expose a bean and accept event REQUEST_SUBMITTED with M1's RequestSubmitted payload. Notification persistence must use the same transaction manager/database and must throw on failure. No implementation is supplied. The control's optional bean injection supports module absence, but an actual required notification is never silently skipped.
+
+### Validation and remaining integration checks
+
+- Compilation succeeds; all **58 focused tests** pass. RegistrationRequestsTest uses isolated organization/admin/notification/persistence doubles for all five contexts, expected recipients, pending succession, unsupported decisions, missing/inactive/candidate admins, notification-failure rollback signalling and no requests for new-organization admins. These tests do not claim M3/M5 database functionality.
+- Hibernate validates both new request entity mappings. Existing local H2 concurrency tests still produce exactly one successful verification. A real H2 transaction now reaches the SuccessionRequest mapping guard through the approved IOrganizationManagement test double and confirms rollback of candidate, token consumption and request, including retry. H2 create-drop remains memory-only; no Neon/application configuration was loaded and no shared schema was changed.
+- Once modules arrive: map and round-trip actual organization memberships/targets; replace guards only after association/cardinality checks; test each context end to end; verify admin lookup cannot cross organization boundaries or select candidates; prove notification persistence joins the same transaction and rolls back on failure; verify no duplicate account/request/notification under token replay or concurrency; test PostgreSQL row locking, shared-schema compatibility and post-commit delivery. SD05/SD06 decisions, Batch 5 resend, frontend exposure, commits and pushes remain untouched.
+
 ## Source references
 
 All supplied from the [project Drive folder](https://drive.google.com/drive/folders/1pE20v5qYJOkaHJVAxrQJ4T5K95rM9sm5); retrieved 2026-12-11. Use diagram page IDs/names to locate rules.

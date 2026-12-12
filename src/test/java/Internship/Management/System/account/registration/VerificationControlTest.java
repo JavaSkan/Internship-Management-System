@@ -34,6 +34,12 @@ class VerificationControlTest {
         var token=spy(new VerificationToken("digest",registration,issued));
         var pair = new TokenAndRegistration(token, registration);
         when(registry.findTokenAndRegistrationForUpdate("raw")).thenReturn(Optional.of(pair));
+        User account = existing ? mock(UniversityAdmin.class) : mock(CompanyAdmin.class);
+        when(account.getRegistrationContext()).thenReturn(registration.getOrganizationContext());
+        when(account.getUserType()).thenReturn(registration.getConcreteType());
+        when(registry.createAccount(registration, registration.getConcreteType())).thenReturn(account);
+        if (existing) when(registry.recordSuccessionRequest((UniversityAdmin) account))
+                .thenThrow(new UnsupportedOperationException("M3 request persistence unavailable"));
         return token;
     }
     @Test void missingLinkStopsBeforeOtherMessages() {

@@ -1,6 +1,8 @@
 package Internship.Management.System.account.registration;
 import Internship.Management.System.account.*;
 import Internship.Management.System.organization.University;
+import Internship.Management.System.organization.IOrganizationManagement;
+import Internship.Management.System.organization.succession.SuccessionRequest;
 import jakarta.persistence.EntityManager;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
@@ -29,15 +31,21 @@ class VerificationAtomicityTest {
                 .setProperty("hibernate.connection.url","jdbc:h2:mem:"+UUID.randomUUID()+";LOCK_TIMEOUT=10000")
                 .setProperty("hibernate.hbm2ddl.auto","create-drop");
         for (Class<?> type:List.of(User.class,Administrator.class,Student.class,CompanyRecruiter.class,
-                CompanyAdmin.class,UniversityAdmin.class,PendingRegistration.class,VerificationToken.class)) configuration.addAnnotatedClass(type);
+                CompanyAdmin.class,UniversityAdmin.class,PendingRegistration.class,VerificationToken.class,
+                InstitutionalReviewRequest.class,SuccessionRequest.class)) configuration.addAnnotatedClass(type);
         factory=configuration.buildSessionFactory();
         var manager=new JpaTransactionManager(factory);
         transactions=new TransactionTemplate(manager);
         entities=SharedEntityManagerCreator.createSharedEntityManager(factory);
         var repositories=new JpaRepositoryFactory(entities);
         var tokens=repositories.getRepository(VerificationTokenRepository.class);
-        var organizations=mock(RegistrationOrganizations.class);
-        when(organizations.findUniversity(1L)).thenReturn(new University());
+        var organizations=mock(IOrganizationManagement.class);
+        var university = new University();
+        when(organizations.findUniversity(1L)).thenReturn(university);
+        var incumbent = new UniversityAdmin(new ProfileData("Current", "Admin", "incumbent@example.test", null),
+                PasswordEncoderFactories.createDelegatingPasswordEncoder().encode("secret"), true, university);
+        incumbent.setAccountStatus(AccountStatus.ACTIVE);
+        when(organizations.getUniversityAdministrator(1L)).thenReturn(incumbent);
         var registry=new AccountRegistry(repositories.getRepository(UserRepository.class),
                 repositories.getRepository(PendingRegistrationRepository.class),
                 PasswordEncoderFactories.createDelegatingPasswordEncoder(),entities,tokens,organizations);
@@ -73,6 +81,8 @@ class VerificationAtomicityTest {
         seed(true);
         assertEquals(DEPENDENCY_UNAVAILABLE,control.verifyEmail(raw).status());
         assertEquals(0,countUsers()); assertFalse(consumed());
+        long requestCount = transactions.execute(status -> entities.createQuery("select count(r) from SuccessionRequest r", Long.class).getSingleResult());
+        assertEquals(0L, requestCount);
         assertEquals(DEPENDENCY_UNAVAILABLE,control.verifyEmail(raw).status());
         assertEquals(0,countUsers()); assertFalse(consumed());
     }
