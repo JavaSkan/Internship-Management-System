@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Company | IMS</title>
+    <link rel="stylesheet" href="/css/style.css?v=blue">
+    <script type="module" src="/js/shell.js?v=prototype-1"></script>
+    <script type="module" src="/js/follow.js"></script>
+</head>
+<body data-layout="workspace">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header id="site-header" class="site-header"></header>
+    <main class="page-shell" id="main-content" data-required-record="company" data-empty-message="No company is available.">
+        <h1 id="company-name">Company</h1>
+        <p id="feedback" role="status" hidden></p>
+        <div class="panel" data-record>
+            <p id="industry" hidden></p>
+            <p id="description" hidden></p>
+            <button id="follow" type="button" aria-pressed="false" disabled>Follow</button>
+        </div>
+        <a href="/offers/list.html">Back to offers</a>
+    </main>
+</body>
+</html>
