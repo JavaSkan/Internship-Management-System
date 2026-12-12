@@ -3,11 +3,13 @@ package Internship.Management.System.notification;
 import Internship.Management.System.account.AccountStatus;
 import Internship.Management.System.account.User;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -98,6 +100,12 @@ public class NotificationControl implements INotificationManagement {
         notifications.delete(findOwnedNotification(id));
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int purgeNotificationsOwnedBy(UUID recipientId) {
+        return notifications.deleteOwnedNotifications(Objects.requireNonNull(recipientId, "recipientId"));
+    }
+
     private Notification findOwnedNotification(Long id) {
         UUID recipientId = requireAuthenticatedUserId();
         return notifications.findByNotificationIdAndRecipient_UserId(id, recipientId)
@@ -105,7 +113,7 @@ public class NotificationControl implements INotificationManagement {
     }
 
     private UUID requireAuthenticatedUserId() {
-        // Connect this check to IUserManagement once it exposes trusted session identity.
+        // Wire IUserManagement here after M1 agrees the trusted current-user lookup.
         throw new NotificationAccessUnavailableException();
     }
 
