@@ -305,6 +305,11 @@ The three M1 landing views receive `userId` (UUID), `userType` (UserType) and `a
 
 The final Maven regression compiled and passed all 113 tests, including 10 login and session HTTP tests and the Spring startup smoke test. The run used local H2 and did not connect to Neon.
 
+## SD05 Batch 1 / pending members
+
+- SD05 requires the current administrator's organization to scope the pending list. AccountRegistry.findPendingMembers(Organization) reads the SD02 institutional review records and returns their email-verified, PENDING applicants. Only students qualify for universities and only company recruiters qualify for companies. The applicant's existing-organization registration must match the request target. An organization with no eligible requests returns an empty list.
+- The query uses the organization type and its JPA Long identifier. The pending registration target and review record provide the persisted scope while M3's membership mappings are unavailable. M3 must map Company and University and their membership associations before real SD02 member requests can be persisted and exercised end to end. Recheck the mapped association at integration, especially if membership can change while a request is pending. The SD05 control must resolve and authorize the current administrator and organization before calling the registry.
+
 ## Source references
 
 All supplied from the [project Drive folder](https://drive.google.com/drive/folders/1pE20v5qYJOkaHJVAxrQJ4T5K95rM9sm5); retrieved 2026-12-11. Use diagram page IDs/names to locate rules.
