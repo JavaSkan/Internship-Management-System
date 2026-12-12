@@ -6,10 +6,15 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
+import java.util.List;
+import java.util.UUID;
 import java.util.Locale;
 import java.util.Objects;
 import org.springframework.dao.DuplicateKeyException;
 import Internship.Management.System.organization.IOrganizationManagement;
+import Internship.Management.System.organization.Company;
+import Internship.Management.System.organization.Organization;
+import Internship.Management.System.organization.University;
 import Internship.Management.System.organization.succession.SuccessionRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Duration;
@@ -41,6 +46,54 @@ public class AccountRegistry {
     public Optional<User> findByEmail(String email) {
         if(email==null || email.isBlank()) return Optional.empty();
         return users.findByEmailIgnoreCase(email.strip().toLowerCase(Locale.ROOT));
+    }
+    @Transactional(readOnly = true)
+    public Optional<User> findById(UUID userId) {
+        return users.findById(userId);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<User> findByIdForDecision(UUID userId) {
+        if (users.lockAccountForDecision(userId).isEmpty()) return Optional.empty();
+        User user = entities.find(User.class, userId);
+        // Refresh even if the user was previously loaded in this persistence context.
+        entities.refresh(user);
+        return Optional.of(user);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<AccountStatus> findAccountStatus(UUID userId) {
+        return users.findAccountStatus(userId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<User> findPendingMembers(Organization organization) {
+        UserType memberType;
+        Class<? extends User> memberClass;
+        if (organization instanceof University) {
+            memberType = UserType.STUDENT;
+            memberClass = Student.class;
+        } else if (organization instanceof Company) {
+            memberType = UserType.COMPANY_RECRUITER;
+            memberClass = CompanyRecruiter.class;
+        } else {
+            throw new IllegalArgumentException("A university or company is required");
+        }
+
+        return users.findPendingInstitutionalMembers(getOrganizationId(organization), memberType, memberClass);
+    }
+
+    public Long getOrganizationId(Organization organization) {
+        Object identifier;
+        try {
+            identifier = entities.getEntityManagerFactory().getPersistenceUnitUtil().getIdentifier(organization);
+        } catch (IllegalArgumentException unmapped) {
+            throw new UnsupportedOperationException("M3 organization entity mapping is unavailable", unmapped);
+        }
+        if (!(identifier instanceof Long organizationId) || organizationId <= 0) {
+            throw new IllegalArgumentException("A persisted organization with a positive Long ID is required");
+        }
+        return organizationId;
     }
     /**
      * SD02 lookup accepts the opaque URL value, not an email or digest. A missing

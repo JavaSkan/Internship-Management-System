@@ -38,11 +38,16 @@ class DomainPatternTest {
         OfferObserver observer = student;
         assertThrows(UnsupportedOperationException.class, () -> observer.onOfferPublished(new InternshipOffer()));
     }
-    @Test void unavailableInstitutionalDecisionsDoNotChangeAccounts() {
+    @Test void unassignedAdministratorCannotDecideInstitutionalVerification() {
         var admin = new CompanyAdmin(PROFILE, HASH, true);
+        admin.setAccountStatus(AccountStatus.ACTIVE);
         var recruiter = new CompanyRecruiter(PROFILE, HASH, true, new Company());
-        assertThrows(UnsupportedOperationException.class, () -> admin.verifyRecruiter(recruiter));
+        assertThrows(IllegalStateException.class, () -> admin.verifyRecruiter(recruiter));
         assertEquals(AccountStatus.PENDING, recruiter.getAccountStatus());
+    }
+
+    @Test void unavailableAccountOperationsStillFailExplicitly() {
+        var recruiter = new CompanyRecruiter(PROFILE, HASH, true, new Company());
         assertThrows(UnsupportedOperationException.class, recruiter::deleteAccount);
         assertThrows(UnsupportedOperationException.class, recruiter::viewNotifications);
     }

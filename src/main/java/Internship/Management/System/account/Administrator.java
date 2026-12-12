@@ -22,6 +22,19 @@ public abstract class Administrator extends User {
         return createOrganization(data);
     }
     protected abstract Organization createOrganization(OrganizationPageData data);
+
+    protected void decidePendingMember(User member, AccountStatus status) {
+        if (status != AccountStatus.ACTIVE && status != AccountStatus.REJECTED) {
+            throw new IllegalArgumentException("An institutional decision must accept or reject the member");
+        }
+        Organization organization = organizationContext();
+        if (!isActive() || organization == null || member == null
+                || !organization.equals(member.organizationContext())
+                || !member.getEmailVerified() || member.getAccountStatus() != AccountStatus.PENDING) {
+            throw new IllegalStateException("An email-verified pending member of this organization is required");
+        }
+        member.setAccountStatus(status);
+    }
     public void editOrganizationPage(OrganizationPageData changes) { throw unavailable("M3 organization editing"); }
     public void deleteOrganization() { throw unavailable("M3 organization closure"); }
     public void transferAdministration(User successor) { throw unavailable("M1 administration transfer workflow"); }

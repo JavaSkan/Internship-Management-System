@@ -305,6 +305,50 @@ The three M1 landing views receive `userId` (UUID), `userType` (UserType) and `a
 
 The final Maven regression compiled and passed all 113 tests, including 10 login and session HTTP tests and the Spring startup smoke test. The run used local H2 and did not connect to Neon.
 
+## SD05 Batch 1 / pending members
+
+- SD05 requires the current administrator's organization to scope the pending list. AccountRegistry.findPendingMembers(Organization) reads the SD02 institutional review records and returns their email-verified, PENDING applicants. Only students qualify for universities and only company recruiters qualify for companies. The applicant's existing-organization registration must match the request target. An organization with no eligible requests returns an empty list.
+- The query uses the organization type and its JPA Long identifier. The pending registration target and review record provide the persisted scope while M3's membership mappings are unavailable. M3 must map Company and University and their membership associations before real SD02 member requests can be persisted and exercised end to end. Recheck the mapped association at integration, especially if membership can change while a request is pending. The SD05 control must resolve and authorize the current administrator and organization before calling the registry.
+
+## SD05 Batch 2 / administrator review
+
+- The control checks the SD03 Session, administration and role authorities, and the persisted administrator's active status. It then resolves the organization's current administrator through IOrganizationManagement and compares the authenticated UUID and organization identity. Pending and rejected university succession candidates are ineligible.
+- getPendingRequests returns applicant UUID and names. getUserDetails treats the selected User as a UUID reference and returns ProfileData from a fresh, eligible applicant query. Both reads check the applicant's concrete role, pending status, verified email and actual organization association. Request selection is stateless. The no-argument validation helper checks administrator scope and the selected-user overload also checks eligibility. Approval and rejection remain outside this batch.
+- End-to-end review needs M3's real IOrganizationManagement bean and mapped organization, incumbent and member associations. The control denies review when ownership or membership cannot be established.
+
+## SD05 Batch 3 / institutional decisions
+
+- submitDecision accepts ACCEPT or REJECT. It verifies current administrator ownership and applicant eligibility, locks the applicant's shared User row, refreshes the applicant, and rechecks the request. The administrator role methods require a verified, pending member of the same organization. They apply ACTIVE or REJECTED through User.setAccountStatus. The SD02 record remains available for history, while the pending query excludes the decided applicant.
+- The decision transaction calls M5's notifyUser(applicant, "VERIFICATION_DECIDED", accountStatus). M5 must persist the notification in the same transaction. A missing adapter or failed notification aborts the decision. The shared User row lock serializes competing decisions for the same account. Coordinate organization membership and incumbent changes with SD06 when that workflow is implemented.
+- Before authorizing a request, SD03 compares the session's login-time status with the persisted status. A changed status invalidates that HTTP session and redirects to login, where the existing access policy runs again. This also covers sessions established concurrently with the decision. The status check adds one scalar database read to authenticated requests.
+- Production integration still requires M3's persisted membership and incumbent associations and M5's transaction-participating notification adapter. Verify the locking and rollback behavior on an isolated PostgreSQL schema before shared deployment.
+
+## SD05 Batch 4 / REST contract for M2
+
+Use the existing Spring Security HTTP session cookie. The API resolves the current organization from the session and checks current administrator ownership. Applicant UUIDs come from the list. Requests have no administrator or organization ID field.
+
+| Method and path | Request | Success |
+| --- | --- | --- |
+| GET `/api/institutional-verification/requests` | No body | 200, JSON array of `{"userId":"<uuid>","firstName":"Ada","lastName":"Lovelace"}`. Empty lists return `[]`. |
+| GET `/api/institutional-verification/requests/{userId}` | Applicant UUID in path | 200, `{"firstName":"Ada","lastName":"Lovelace","email":"ada@example.test","phoneNumber":"1234"}`. Phone may be null. |
+| GET `/api/institutional-verification/csrf` | No body | 200, `{"headerName":"X-CSRF-TOKEN","token":"<token>"}`. |
+| POST `/api/institutional-verification/requests/{userId}/decision` | `Content-Type: application/json`, CSRF header from the previous endpoint, and `{"decision":"ACCEPT"}` or `{"decision":"REJECT"}` | 204, empty body. Refresh the pending list after success. |
+
+Errors return JSON with `code` and `message`, for example `{"code":"REQUEST_NOT_FOUND","message":"Pending institutional verification request was not found."}`. Use the code to drive the UI.
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` | Invalid UUID, malformed JSON, missing decision or a decision other than uppercase ACCEPT or REJECT. |
+| 401 | `AUTHENTICATION_REQUIRED` | No authenticated session or the session's account status changed. Sign in again. |
+| 403 | `FORBIDDEN`, `INVALID_CSRF_TOKEN` | Wrong role, access level or current administrator, or missing/invalid CSRF header. A POST can fail CSRF before authentication. Obtain a fresh token after signing in. |
+| 404 | `REQUEST_NOT_FOUND` | Applicant is missing, outside the administrator's scope, or no longer pending. |
+| 409 | `DECISION_CONFLICT` | A request that passed validation became ineligible before the decision was applied. Reload the pending list. |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | The decision body requires JSON. |
+| 500 | `INTERNAL_ERROR` | An unexpected error occurred while processing the request. |
+| 503 | `DEPENDENCY_UNAVAILABLE` | Required organization or notification integration is unavailable. |
+
+SD05 serves JSON without view templates. SD01 through SD03 still use their existing MVC entry points in this checkout. M3 must supply persisted organization, incumbent and membership mappings. M5 must persist notifications in the decision transaction. Verify the integrated flow on isolated PostgreSQL.
+
 ## Source references
 
 All supplied from the [project Drive folder](https://drive.google.com/drive/folders/1pE20v5qYJOkaHJVAxrQJ4T5K95rM9sm5); retrieved 2026-12-11. Use diagram page IDs/names to locate rules.
