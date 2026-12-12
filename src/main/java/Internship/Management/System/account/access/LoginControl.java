@@ -2,6 +2,7 @@ package Internship.Management.System.account.access;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.authentication.*;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.CredentialsContainer;
 import org.springframework.stereotype.Service;
 import java.nio.charset.StandardCharsets;
@@ -40,12 +41,21 @@ public class LoginControl {
     @Transactional(readOnly = true)
     public Session login(String email, String password) {
         var account = validateCredentials(email, password);
+        if (account.status() == INVALID_INPUT) {
+            throw new InvalidLoginInputException();
+        }
         if (account.status() != VALID_CREDENTIALS
                 || !account.accountContext().emailVerified()
                 || !account.userId().equals(account.accountContext().userId())) {
             throw new BadCredentialsException("Invalid credentials");
         }
         return createSession(account, determineAccessLevel(account.accountContext()));
+    }
+
+    static final class InvalidLoginInputException extends AuthenticationException {
+        InvalidLoginInputException() {
+            super("Enter a valid email address and password.");
+        }
     }
 
     // Only login may turn verified credentials and a server-selected access level into a session.

@@ -288,6 +288,23 @@ Use case source: [Use Case Diagram.drawio](https://drive.google.com/file/d/1Ckrk
 
 Maven compiled and passed 109 local tests, including public verification and resend CSRF checks, allowed and denied route tests, and a real pending-student login through the filter chain. Module routes without controllers were tested for passage through the filter (404) versus denial (403). The external datasource smoke test was excluded.
 
+## SD03 batch 6 / login MVC contract
+
+M2's login view is `accounts/login` at GET `/accounts/login`. Submit `email` and `password` as `application/x-www-form-urlencoded` to POST `/accounts/login` with Spring's CSRF field. The MVC POST calls LoginControl, which uses the existing AuthenticationManager and saves the session through Spring Security. There is one login POST handler.
+
+GET renders a boolean `loggedOut` flag. Spring handles CSRF-protected POST `/logout`, invalidates the session and redirects to `/accounts/login?logout`. Invalid input renders the login view with HTTP 400, `loginErrorCode=INVALID_INPUT` and a `loginError` message. Unknown accounts, wrong passwords and unverified accounts share HTTP 401, `loginErrorCode=INVALID_CREDENTIALS` and generic `loginError` text. Failure renders with `loggedOut=false`. The model omits submitted credentials. Missing or invalid CSRF receives HTTP 403 before MVC handles the form.
+
+| Login access | Redirect | View or owner |
+| --- | --- | --- |
+| FULL_ROLE_ACCESS | `/accounts/dashboard` | M1 renders `accounts/dashboard` |
+| RESTRICTED | `/accounts/restricted` | M1 renders `accounts/restricted` |
+| ADMINISTRATION | `/accounts/administration` | M1 renders `accounts/administration` |
+| ORGANIZATION_CREATION | `/companies/new` or `/universities/new` | M3 organization controller and M2 form |
+
+The three M1 landing views receive `userId` (UUID), `userType` (UserType) and `accessLevel` (AccessLevel) from the authenticated session. M2 supplies the login and landing templates, including role-aware links and the logout form. The landing URLs enforce their access gates in SecurityConfig. Redirects are server-selected. Organization creation URLs currently pass authorization and return 404 until M3 supplies the controllers. Real administrator rights still depend on M3's persisted organization ownership integration. The Batch 5 session revocation plan applies when status or authority changes.
+
+The final Maven regression compiled and passed all 113 tests, including 10 login and session HTTP tests and the Spring startup smoke test. The run used local H2 and did not connect to Neon.
+
 ## Source references
 
 All supplied from the [project Drive folder](https://drive.google.com/drive/folders/1pE20v5qYJOkaHJVAxrQJ4T5K95rM9sm5); retrieved 2026-12-11. Use diagram page IDs/names to locate rules.

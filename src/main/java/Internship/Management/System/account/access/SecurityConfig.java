@@ -57,10 +57,15 @@ public class SecurityConfig {
                 .requestCache(config -> config.disable())
                 .authorizeHttpRequests(routes -> routes
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/", "/accounts/login", "/accounts/register",
+                        .requestMatchers(HttpMethod.GET, "/", LoginController.LOGIN, "/accounts/register",
                                 "/accounts/register/options", "/accounts/verify", "/css/**", "/js/**", "/vendor/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/accounts/login", "/accounts/register",
+                        .requestMatchers(HttpMethod.POST, LoginController.LOGIN, "/accounts/register",
                                 "/accounts/verify", "/accounts/verify/resend").permitAll()
+                        .requestMatchers(HttpMethod.GET, LoginController.DASHBOARD).access(anyOf(
+                                gate(STUDENT, FULL_ROLE_ACCESS), gate(COMPANY_RECRUITER, FULL_ROLE_ACCESS)))
+                        .requestMatchers(HttpMethod.GET, LoginController.RESTRICTED).hasAuthority(RESTRICTED.name())
+                        .requestMatchers(HttpMethod.GET, LoginController.ADMINISTRATION).access(anyOf(
+                                gate(COMPANY_ADMIN, ADMINISTRATION), gate(UNIVERSITY_ADMIN, ADMINISTRATION)))
                         .requestMatchers(HttpMethod.GET, "/accounts/profile", "/notifications", "/notifications/{id}").authenticated()
                         .requestMatchers(HttpMethod.POST, "/accounts/profile", "/accounts/password", "/accounts/delete",
                                 "/notifications/{id}/read", "/notifications/{id}/delete").authenticated()
