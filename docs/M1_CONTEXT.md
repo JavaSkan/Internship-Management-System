@@ -255,6 +255,56 @@ Validation: production compilation and all **83 focused tests** pass, including 
 - **Integration limitation:** the available target ID is currently registration provenance. An established admin originally registered for a NEW_ORGANIZATION has no existing target ID in that provenance; merely attaching a Company/University object does not prove current ownership and remains restricted. Once M3 supplies real entity IDs/mappings, effective current organization identity must be supplied/verified separately without falsifying the original registration history. M3 entity equality must compare persistent identities (including proxies); object-reference simulations are used only in isolated tests. No M3 classes/contracts were changed.
 - Compilation and all **102 focused tests** pass (94 existing plus 8 AccessLevelTest cases, with role/status/succession combinations inside them). Tests cover four access branches, the pending-new-admin exception, rejected/unverified accounts, current-admin identity, wrong targets, unavailable M3, stale incumbent status/candidacy and malformed contexts. New AccessLevelTest is locally present but ignored by the existing `/src/test/` rule. Session.java and SecurityConfig remain empty, and no schema/Neon changes, frontend endpoint, commit or push was added.
 
+## SD03 batch 4 / HTTP authentication and sessions
+
+- `LoginControl.login(email, password)` uses the existing credential manager once, checks the authenticated account identity, and derives access through the SD03 policy. Its private `createSession(account, access)` helper keeps session establishment inside the trusted login flow.
+- The UML Session carries a UUID sessionId, UUID userId and AccessLevel as Spring Security's authenticated principal. Spring stores the principal in its HTTP-session security context. The UUID identifies the UML session while the servlet container controls its HTTP session cookie. The stored authentication has the selected AccessLevel as its sole authority and contains no credentials. `Session.terminate()` uses Spring's logout handler for the matching current request session.
+- M2's form uses GET and form-encoded POST at `/accounts/login` with `email`, `password` and the Spring CSRF token. GET renders `accounts/login`. Failure renders that view with HTTP 401 and `loginError`. Success redirects to `/` while role-specific destinations are pending. Submit logout with a CSRF-protected POST to `/logout`. Spring invalidates the session and redirects to `/accounts/login?logout`. Registration POST also requires CSRF now.
+- Spring rotates the HTTP session ID and CSRF token at login. The filter chain permits the current public pages and static assets explicitly. Future application routes require explicit authorization rules for their intended access levels.
+- Maven compiled and ran 106 focused tests. The four new MVC lifecycle tests use the real Spring Security filter chain and an isolated account lookup double. They cover session rotation and restoration, CSRF, failed credentials, logout and UML termination. The external-datasource smoke test was excluded. The new test is local under the existing `/src/test/` ignore rule.
+
+## SD03 batch 5 / route authorization
+
+Spring stores one `ROLE_<UserType>` and one SD03 AccessLevel authority at login. `STUDENT_DISCOVERY` permits offer browsing and company follow/unfollow for verified students with full access or an existing-university registration awaiting institutional approval. Rejected students and restricted admins lack that authority. The original session ID rotation, CSRF verification and logout remain in use.
+
+The following are proposed integration paths for M2–M5, based on the use case actors and SD03 access branches. The exact HTTP methods and paths are enumerated in SecurityConfig. Routes outside that list are denied. Match controllers to this list or agree amendments with M1 before merging.
+
+| Area | HTTP contract and required authority |
+| --- | --- |
+| Public SD01–SD03 | GET/POST `/accounts/login`, GET/POST `/accounts/register`, GET `/accounts/register/options`, GET/POST `/accounts/verify`, POST `/accounts/verify/resend`. All POSTs require CSRF. |
+| Own account and notifications | Authenticated GET `/accounts/profile`, `/notifications` and `/notifications/{id}`. POST routes cover profile, password, account deletion and own notification read/delete. |
+| Discovery | GET `/offers` and `/offers/{id}` for eligible students, full-access recruiters and university incumbents. POST `/companies/{id}/follow` or `/unfollow` for eligible students. |
+| Student and recruiter work | `/student/...` and `/recruiter/...` require the corresponding role and FULL_ROLE_ACCESS. Domain operations cover submissions, documents, recruiter decisions, offer management and internships as listed in SecurityConfig. |
+| Organization creation | Company admin GET `/companies/new` and POST `/companies`. University admin GET `/universities/new` and POST `/universities`. Both require ORGANIZATION_CREATION. |
+| Existing organization administration | `/company-admin/...` or `/university-admin/...` requires the corresponding admin role and ADMINISTRATION. Member review, succession decisions, application approval, reposts, reassignment and organization changes use the explicitly listed routes. |
+
+M2's verification view `accounts/verification-result` uses `verificationToken` as a hidden field for POST `/accounts/verify` with CSRF. GET displays the confirmation without consuming the link. POST renders `verificationStatus`. Resend POST accepts `email` and sets `resendSubmitted` with the same public acknowledgment for missing, registered and pending addresses. Configure the verification URL to end in `/accounts/verify`. The Student/recruiter/succession persistence blockers above still apply.
+
+Module controls must use the authenticated Session userId and verify ownership, organization, assignment and record status before accessing or mutating data. In particular document and notification IDs are scoped to authorized users, recruiter decisions to assigned offers, and institutional, succession and closure actions to the current administrator of the target organization. The role/access gate applies to the URL. It cannot establish record-level ownership.
+
+For permission changes, SD05/SD06 and account or organization deletion should expire the affected user's Spring Security sessions **after successful commit**, including both parties to an administration transfer. Use Spring Security SessionRegistry and ConcurrentSessionFilter with principal identity keyed by user UUID and HttpSessionEventPublisher for the single-node deployment. Cluster deployments should use indexed Spring Session storage and delete sessions by principal UUID. Force reauthentication to recompute access through LoginControl. Until those hooks exist, authorities reflect login-time state. Check current ownership in administrative business operations on every request and require the revocation hooks before exposing status/authority mutations.
+
+Use case source: [Use Case Diagram.drawio](https://drive.google.com/file/d/1Ckrk8_PzCRbGU_WxqazU92CB3XTmv8pN/view). Cross-check SD03, SD05–SD06 and the Workflows page of the class diagram for state and authorization guards.
+
+Maven compiled and passed 109 local tests, including public verification and resend CSRF checks, allowed and denied route tests, and a real pending-student login through the filter chain. Module routes without controllers were tested for passage through the filter (404) versus denial (403). The external datasource smoke test was excluded.
+
+## SD03 batch 6 / login MVC contract
+
+M2's login view is `accounts/login` at GET `/accounts/login`. Submit `email` and `password` as `application/x-www-form-urlencoded` to POST `/accounts/login` with Spring's CSRF field. The MVC POST calls LoginControl, which uses the existing AuthenticationManager and saves the session through Spring Security. There is one login POST handler.
+
+GET renders a boolean `loggedOut` flag. Spring handles CSRF-protected POST `/logout`, invalidates the session and redirects to `/accounts/login?logout`. Invalid input renders the login view with HTTP 400, `loginErrorCode=INVALID_INPUT` and a `loginError` message. Unknown accounts, wrong passwords and unverified accounts share HTTP 401, `loginErrorCode=INVALID_CREDENTIALS` and generic `loginError` text. Failure renders with `loggedOut=false`. The model omits submitted credentials. Missing or invalid CSRF receives HTTP 403 before MVC handles the form.
+
+| Login access | Redirect | View or owner |
+| --- | --- | --- |
+| FULL_ROLE_ACCESS | `/accounts/dashboard` | M1 renders `accounts/dashboard` |
+| RESTRICTED | `/accounts/restricted` | M1 renders `accounts/restricted` |
+| ADMINISTRATION | `/accounts/administration` | M1 renders `accounts/administration` |
+| ORGANIZATION_CREATION | `/companies/new` or `/universities/new` | M3 organization controller and M2 form |
+
+The three M1 landing views receive `userId` (UUID), `userType` (UserType) and `accessLevel` (AccessLevel) from the authenticated session. M2 supplies the login and landing templates, including role-aware links and the logout form. The landing URLs enforce their access gates in SecurityConfig. Redirects are server-selected. Organization creation URLs currently pass authorization and return 404 until M3 supplies the controllers. Real administrator rights still depend on M3's persisted organization ownership integration. The Batch 5 session revocation plan applies when status or authority changes.
+
+The final Maven regression compiled and passed all 113 tests, including 10 login and session HTTP tests and the Spring startup smoke test. The run used local H2 and did not connect to Neon.
+
 ## Source references
 
 All supplied from the [project Drive folder](https://drive.google.com/drive/folders/1pE20v5qYJOkaHJVAxrQJ4T5K95rM9sm5); retrieved 2026-12-11. Use diagram page IDs/names to locate rules.
