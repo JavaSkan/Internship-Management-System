@@ -1,16 +1,19 @@
 package Internship.Management.System.offer;
 
+import Internship.Management.System.account.AccountStatus;
 import Internship.Management.System.account.CompanyAdmin;
 import Internship.Management.System.account.CompanyRecruiter;
 import Internship.Management.System.account.Student;
 import Internship.Management.System.account.User;
 import Internship.Management.System.account.UserRepository;
-import Internship.Management.System.application.ApplicationStatus;
+import Internship.Management.System.application.IApplicationManagement;
 import Internship.Management.System.internship.InternshipType;
 import Internship.Management.System.notification.INotificationManagement.OfferEvent;
 import Internship.Management.System.organization.Company;
 import Internship.Management.System.organization.CompanyRepository;
 import Internship.Management.System.organization.UniversityRepository;
+
+import org.springframework.context.annotation.Lazy;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -27,19 +30,28 @@ import java.util.UUID;
 @Service
 @Transactional(readOnly = true)
 public class OfferControl implements IOfferManagement {
+
     private final OfferRepository offers;
     private final UserRepository users;
     private final CompanyRepository companies;
     private final UniversityRepository universities;
     private final ApplicationEventPublisher events;
+    private final IApplicationManagement applications;
 
-    public OfferControl(OfferRepository offers, UserRepository users, CompanyRepository companies,
-                        UniversityRepository universities, ApplicationEventPublisher events) {
+    public OfferControl(
+            OfferRepository offers,
+            UserRepository users,
+            CompanyRepository companies,
+            UniversityRepository universities,
+            ApplicationEventPublisher events,
+            @Lazy IApplicationManagement applications) {
+
         this.offers = offers;
         this.users = users;
         this.companies = companies;
         this.universities = universities;
         this.events = events;
+        this.applications = applications;
     }
 
     @Override
@@ -49,166 +61,293 @@ public class OfferControl implements IOfferManagement {
 
     @Override
     @Transactional
-    public OfferView publishOffer(Principal caller, OfferDetails details) {
+    public OfferView publishOffer(
+            Principal caller, OfferDetails details) {
+
         CompanyRecruiter recruiter = requireRecruiter(caller);
+
         validateDetails(details);
+
         if (details.getStartDate().isBefore(LocalDate.now())) {
-            throw new IllegalArgumentException("The start date cannot be in the past.");
+            throw new IllegalArgumentException(
+                    "The start date cannot be in the past.");
         }
 
-        var offer = new InternshipOffer(details, recruiter, recruiter.getCompany());
+        var offer = new InternshipOffer(
+                details, recruiter, recruiter.getCompany());
+
         offer.publish();
+
         var saved = toView(offers.saveAndFlush(offer));
 
-        events.publishEvent(new OfferPublished(saved.offerId(), saved.companyId()));
+        events.publishEvent(new OfferPublished(
+                saved.offerId(), saved.companyId()));
+
         return saved;
     }
 
     @Override
-    public List<OfferView> searchOpenOffers(Principal caller, String keyword, OfferFilters filters) {
-        requireStudent(caller);
-        String pattern = keywordPattern(keyword);
-        String location = filters == null ? null : trimmedOrNull(filters.location());
-        InternshipType type = filters == null ? null : filters.internshipType();
+    public List<OfferView> searchOpenOffers(
+            Principal caller,
+            String keyword,
+            OfferFilters filters) {
 
-        List<InternshipOffer> matches = pattern == null && type == null && location == null
-                ? offers.findOpenOffers()
-                : offers.findMatchingOpenOffers(pattern, type, location);
-        return matches.stream().map(OfferControl::toView).toList();
+        requireStudent(caller);
+
+        String pattern = keywordPattern(keyword);
+
+        String location = filters == null
+                ? null : trimmedOrNull(filters.location());
+
+        InternshipType type = filters == null
+                ? null : filters.internshipType();
+
+        List<InternshipOffer> matches =
+                pattern == null && type == null && location == null
+                        ? offers.findOpenOffers()
+                        : offers.findMatchingOpenOffers(
+                        pattern, type, location);
+
+        return matches.stream()
+                .map(OfferControl::toView)
+                .toList();
     }
 
     @Override
-    public Optional<OfferView> getOpenOfferDetails(Principal caller, Long offerId) {
-        var user = activeCaller(caller);
-        if (user.filter(Student.class::isInstance).isEmpty() && recruiterWithCompany(user).isEmpty()) {
-            throw new SecurityException("An eligible student or recruiter is required.");
+    public Optional<OfferView> getOpenOfferDetails(
+            Principal caller, Long offerId) {
+
+        if (browseEligibleStudent(caller).isEmpty() &&
+                recruiterWithCompany(activeCaller(caller)).isEmpty()) {
+
+            throw new SecurityException(
+                    "An eligible student or recruiter is required.");
         }
-        return getOfferDetails(offerId).filter(OfferView::isAvailable);
+
+        return getOfferDetails(offerId)
+                .filter(OfferView::isAvailable);
     }
 
     @Override
     public Optional<OfferView> getOfferDetails(Long offerId) {
-        return offers.findById(validOfferId(offerId)).map(OfferControl::toView);
+        return offers.findById(validOfferId(offerId))
+                .map(OfferControl::toView);
     }
 
     @Override
     public List<OfferView> getAssignedOffers(Principal caller) {
+
         CompanyRecruiter recruiter = requireRecruiter(caller);
+
         Long companyId = recruiter.getCompany().getCompanyId();
-        return offers.findByAssignedRecruiter_UserId(recruiter.getUserId()).stream()
+
+        return offers.findByAssignedRecruiter_UserId(
+                        recruiter.getUserId())
+                .stream()
                 .map(OfferControl::toView)
                 .filter(offer -> companyId.equals(offer.companyId()))
                 .toList();
     }
 
     @Override
-    public OfferManagementDetails getManagementDetails(Principal caller, Long offerId) {
+    public OfferManagementDetails getManagementDetails(
+            Principal caller, Long offerId) {
+
         CompanyRecruiter recruiter = requireRecruiter(caller);
+
         var offer = offers.findById(validOfferId(offerId))
-                .orElseThrow(() -> new IllegalArgumentException("Offer not found."));
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Offer not found."));
+
         requireAssignee(recruiter, offer);
-        return new OfferManagementDetails(toView(offer), offer.getApplications().size(), datesLocked(offer));
+
+        return new OfferManagementDetails(
+                toView(offer),
+                offer.getApplications().size(),
+                datesLocked(offer));
     }
 
     @Override
     @Transactional
-    public OfferView editOffer(Principal caller, Long offerId, OfferDetails details) {
+    public OfferView editOffer(
+            Principal caller,
+            Long offerId,
+            OfferDetails details) {
+
         var offer = managedOfferForUpdate(caller, offerId);
+
         validateDetails(details);
-        boolean datesChanged = !offer.getStartDate().equals(details.getStartDate())
-                || !offer.getEndDate().equals(details.getEndDate());
+
+        boolean datesChanged =
+                !offer.getStartDate().equals(details.getStartDate())
+                        || !offer.getEndDate().equals(details.getEndDate());
+
         if (datesChanged && datesLocked(offer)) {
-            throw new IllegalStateException("Offer dates are locked by an application reservation or an unknown state.");
+            throw new IllegalStateException(
+                    "Offer dates are locked by an application reservation or an unknown state.");
         }
+
         offer.editOfferDetails(details);
+
         return toView(offer);
     }
 
     @Override
     @Transactional
-    public OfferView closeOffer(Principal caller, Long offerId) {
+    public OfferView closeOffer(
+            Principal caller, Long offerId) {
+
         var offer = managedOfferForUpdate(caller, offerId);
+
         offer.close();
+
         return toView(offer);
     }
 
     @Override
     @Transactional
-    public OfferView reopenOffer(Principal caller, Long offerId) {
+    public OfferView reopenOffer(
+            Principal caller, Long offerId) {
+
         var offer = managedOfferForUpdate(caller, offerId);
+
         offer.reopen();
+
         return toView(offer);
     }
 
     @Override
     @Transactional
-    public Removal deleteOffer(Principal caller, Long offerId, boolean confirmed) {
+    public Removal deleteOffer(
+            Principal caller,
+            Long offerId,
+            boolean confirmed) {
+
         var offer = managedOfferForUpdate(caller, offerId);
+
         if (!confirmed) {
-            throw new IllegalArgumentException("Offer removal must be confirmed.");
+            throw new IllegalArgumentException(
+                    "Offer removal must be confirmed.");
         }
+
         Set<UUID> recipients = new HashSet<>();
+
         Removal removal = archiveOrDelete(offer, recipients);
+
         if (!recipients.isEmpty()) {
-            events.publishEvent(new OfferNotification(OfferEvent.OFFER_ARCHIVED,
-                    Set.copyOf(recipients), List.of(offerId)));
+            events.publishEvent(new OfferNotification(
+                    OfferEvent.OFFER_ARCHIVED,
+                    Set.copyOf(recipients),
+                    List.of(offerId)));
         }
+
         return removal;
     }
 
     @Override
-    public OfferReassignmentOptions getReassignmentOptions(Principal caller) {
-        Long companyId = administeredCompany(caller).getCompanyId();
-        var companyOffers = offers.findByCompany_CompanyId(companyId).stream().map(OfferControl::toView).toList();
-        var recruiterIds = users.findEligibleRecruiters(companyId).stream().map(User::getUserId).toList();
-        return new OfferReassignmentOptions(companyOffers, recruiterIds);
+    public OfferReassignmentOptions getReassignmentOptions(
+            Principal caller) {
+
+        Long companyId =
+                administeredCompany(caller).getCompanyId();
+
+        var companyOffers =
+                offers.findByCompany_CompanyId(companyId)
+                        .stream()
+                        .map(OfferControl::toView)
+                        .toList();
+
+        var recruiterIds =
+                users.findEligibleRecruiters(companyId)
+                        .stream()
+                        .map(User::getUserId)
+                        .toList();
+
+        return new OfferReassignmentOptions(
+                companyOffers, recruiterIds);
     }
 
     @Override
     @Transactional
-    public List<OfferView> reassignOffers(Principal caller, List<Long> offerIds, UUID targetRecruiterId) {
-        Long companyId = administeredCompany(caller).getCompanyId();
+    public List<OfferView> reassignOffers(
+            Principal caller,
+            List<Long> offerIds,
+            UUID targetRecruiterId) {
+
+        Long companyId =
+                administeredCompany(caller).getCompanyId();
+
         validateSelection(offerIds);
+
         if (targetRecruiterId == null) {
-            throw new IllegalArgumentException("A target recruiter is required.");
+            throw new IllegalArgumentException(
+                    "A target recruiter is required.");
         }
 
-        var target = recruiterWithCompany(users.findById(targetRecruiterId).filter(User::isActive))
-                .filter(recruiter -> companyId.equals(recruiter.getCompany().getCompanyId()))
-                .orElseThrow(() -> new IllegalArgumentException("The target must be an active, verified recruiter in your company."));
+        var target = recruiterWithCompany(
+                users.findById(targetRecruiterId)
+                        .filter(User::isActive))
+                .filter(recruiter ->
+                        companyId.equals(
+                                recruiter.getCompany().getCompanyId()))
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "The target must be an active, verified recruiter in your company."));
+
         var selected = offers.findAllForUpdate(offerIds);
+
         if (selected.size() != offerIds.size()) {
-            throw new IllegalArgumentException("One or more selected offers do not exist.");
+            throw new IllegalArgumentException(
+                    "One or more selected offers do not exist.");
         }
+
         for (var offer : selected) {
+
             if (!companyId.equals(companyId(offer))) {
-                throw new SecurityException("All selected offers must belong to your company.");
+                throw new SecurityException(
+                        "All selected offers must belong to your company.");
             }
+
             if (targetRecruiterId.equals(assignedRecruiterId(offer))) {
-                throw new IllegalArgumentException("The target already manages one or more selected offers.");
+                throw new IllegalArgumentException(
+                        "The target already manages one or more selected offers.");
             }
         }
 
         for (var offer : selected) {
             offer.reassignTo(target);
         }
-        // These offers are managed by JPA. Every assignment commits together.
-        events.publishEvent(new OfferNotification(OfferEvent.OFFERS_REASSIGNED,
-                Set.of(targetRecruiterId), List.copyOf(offerIds)));
-        return selected.stream().map(OfferControl::toView).toList();
+
+        events.publishEvent(new OfferNotification(
+                OfferEvent.OFFERS_REASSIGNED,
+                Set.of(targetRecruiterId),
+                List.copyOf(offerIds)));
+
+        return selected.stream()
+                .map(OfferControl::toView)
+                .toList();
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void detachRecruiterReferences(UUID recruiterId) {
+
         if (recruiterId == null) {
-            throw new IllegalArgumentException("A recruiter ID is required.");
+            throw new IllegalArgumentException(
+                    "A recruiter ID is required.");
         }
-        for (var offer : offers.findRecruiterReferencesForUpdate(recruiterId)) {
+
+        for (var offer :
+                offers.findRecruiterReferencesForUpdate(recruiterId)) {
+
             if (recruiterId.equals(assignedRecruiterId(offer))) {
                 offer.setAssignedRecruiter(null);
             }
-            if (offer.getOriginalAuthor() != null && recruiterId.equals(offer.getOriginalAuthor().getUserId())) {
+
+            if (offer.getOriginalAuthor() != null &&
+                    recruiterId.equals(
+                            offer.getOriginalAuthor().getUserId())) {
+
                 offer.setOriginalAuthor(null);
             }
         }
@@ -217,194 +356,325 @@ public class OfferControl implements IOfferManagement {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Set<UUID> removeCompanyOffers(Long companyId) {
+
         if (companyId == null || companyId <= 0) {
-            throw new IllegalArgumentException("A valid company ID is required.");
+            throw new IllegalArgumentException(
+                    "A valid company ID is required.");
         }
+
         Set<UUID> affectedStudents = new HashSet<>();
-        for (var offer : offers.findByCompany_CompanyIdOrderByOfferId(companyId)) {
-            if (archiveOrDelete(offer, affectedStudents) == Removal.ARCHIVED) {
+
+        for (var offer :
+                offers.findByCompany_CompanyIdOrderByOfferId(companyId)) {
+
+            if (archiveOrDelete(offer, affectedStudents)
+                    == Removal.ARCHIVED) {
+
                 offer.setCompany(null);
                 offer.setOriginalAuthor(null);
                 offer.setAssignedRecruiter(null);
             }
         }
-        // SD21 sends one closure notice from M3, even if several offers affected the same student.
+
         return Set.copyOf(affectedStudents);
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void removeUniversityReposts(Long universityId) {
+
         if (universityId == null || universityId <= 0) {
-            throw new IllegalArgumentException("A valid university ID is required.");
+            throw new IllegalArgumentException(
+                    "A valid university ID is required.");
         }
+
         var university = universities.findById(universityId)
-                .orElseThrow(() -> new IllegalArgumentException("University not found."));
-        for (var offer : university.getRepostedOffers()) {
-            offer.getRepostingUniversities().remove(university);
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "University not found."));
+
+        for (var offer :
+                offers.findByRepostingUniversities_UniversityId(
+                        universityId)) {
+
+            university.removeOfferLink(offer);
+
+            offer.getRepostingUniversities()
+                    .remove(university);
         }
-        university.getRepostedOffers().clear();
     }
 
-    private Removal archiveOrDelete(InternshipOffer offer, Set<UUID> affectedStudents) {
-        for (var university : offer.getRepostingUniversities()) {
+    private Removal archiveOrDelete(
+            InternshipOffer offer,
+            Set<UUID> affectedStudents) {
+
+        for (var university :
+                List.copyOf(offer.getRepostingUniversities())) {
+
             university.removeOfferLink(offer);
         }
+
         offer.getRepostingUniversities().clear();
-        if (offer.getApplications().isEmpty()) {
+
+        if (!applications.referencesOffer(offer.getOfferId())) {
+
             offers.delete(offer);
+
             return Removal.DELETED;
         }
 
-        offer.archive();
         for (var application : offer.getApplications()) {
-            if (application.cancelOnArchive() && application.getStudent() != null) {
-                affectedStudents.add(application.getStudent().getUserId());
+
+            if (application.getStatus().isUnresolved() &&
+                    application.getStudentId() != null) {
+
+                affectedStudents.add(application.getStudentId());
             }
         }
+
+        offer.archive();
+
+        applications.cancelUnresolvedForArchivedOffer(
+                offer.getOfferId());
+
         return Removal.ARCHIVED;
     }
 
-    private InternshipOffer managedOfferForUpdate(Principal caller, Long offerId) {
+    private InternshipOffer managedOfferForUpdate(
+            Principal caller, Long offerId) {
+
         CompanyRecruiter recruiter = requireRecruiter(caller);
+
         var offer = offers.findForUpdate(validOfferId(offerId))
-                .orElseThrow(() -> new IllegalArgumentException("Offer not found."));
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Offer not found."));
+
         requireAssignee(recruiter, offer);
+
         return offer;
     }
 
-    private static void requireAssignee(CompanyRecruiter recruiter, InternshipOffer offer) {
-        if (!recruiter.getUserId().equals(assignedRecruiterId(offer))
-                || !recruiter.getCompany().getCompanyId().equals(companyId(offer))) {
-            throw new SecurityException("Only the assigned recruiter in the publishing company may manage this offer.");
+    private static void requireAssignee(
+            CompanyRecruiter recruiter,
+            InternshipOffer offer) {
+
+        if (!recruiter.getUserId().equals(
+                assignedRecruiterId(offer))
+                || !recruiter.getCompany().getCompanyId()
+                .equals(companyId(offer))) {
+
+            throw new SecurityException(
+                    "Only the assigned recruiter in the publishing company may manage this offer.");
         }
     }
 
     private Company administeredCompany(Principal caller) {
-        var admin = activeCaller(caller).filter(CompanyAdmin.class::isInstance)
-                .orElseThrow(() -> new SecurityException("An active, verified company administrator is required."));
-        return companies.findByCurrentAdministrator_UserId(admin.getUserId())
-                .orElseThrow(() -> new SecurityException("Only the company's current administrator may reassign offers."));
+
+        var admin = activeCaller(caller)
+                .filter(CompanyAdmin.class::isInstance)
+                .map(CompanyAdmin.class::cast)
+                .orElseThrow(() ->
+                        new SecurityException(
+                                "An active, verified company administrator is required."));
+
+        return companies.findByAdministrator(admin)
+                .orElseThrow(() ->
+                        new SecurityException(
+                                "Only the company's current administrator may reassign offers."));
     }
 
-    private static boolean datesLocked(InternshipOffer offer) {
-        return offer.getApplications().stream()
-                .anyMatch(application -> application.getStatus() == null
-                        || application.getStatus() == ApplicationStatus.STUDENT_CONFIRMED);
+    private boolean datesLocked(InternshipOffer offer) {
+        return applications.hasReservedDates(offer.getOfferId());
     }
 
     private static void validateSelection(List<Long> offerIds) {
+
         if (offerIds == null || offerIds.isEmpty()) {
-            throw new IllegalArgumentException("Select at least one offer.");
+            throw new IllegalArgumentException(
+                    "Select at least one offer.");
         }
+
         Set<Long> selected = new HashSet<>();
+
         for (Long id : offerIds) {
+
             if (!selected.add(validOfferId(id))) {
-                throw new IllegalArgumentException("An offer can only be selected once.");
+                throw new IllegalArgumentException(
+                        "An offer can only be selected once.");
             }
         }
     }
 
     private static Long validOfferId(Long offerId) {
+
         if (offerId == null || offerId <= 0) {
-            throw new IllegalArgumentException("A valid offer ID is required.");
+            throw new IllegalArgumentException(
+                    "A valid offer ID is required.");
         }
+
         return offerId;
     }
 
     private CompanyRecruiter requireRecruiter(Principal caller) {
+
         return eligibleRecruiter(caller)
-                .orElseThrow(() -> new SecurityException("An active, verified company recruiter is required."));
+                .orElseThrow(() ->
+                        new SecurityException(
+                                "An active, verified company recruiter is required."));
     }
 
-    private Optional<CompanyRecruiter> eligibleRecruiter(Principal caller) {
+    private Optional<CompanyRecruiter> eligibleRecruiter(
+            Principal caller) {
+
         return recruiterWithCompany(activeCaller(caller));
     }
 
-    private static Optional<CompanyRecruiter> recruiterWithCompany(Optional<User> activeUser) {
-        return activeUser.filter(CompanyRecruiter.class::isInstance)
+    private static Optional<CompanyRecruiter> recruiterWithCompany(
+            Optional<User> activeUser) {
+
+        return activeUser
+                .filter(CompanyRecruiter.class::isInstance)
                 .map(CompanyRecruiter.class::cast)
                 .filter(recruiter -> recruiter.getCompany() != null);
     }
 
     private void requireStudent(Principal caller) {
-        if (activeCaller(caller).filter(Student.class::isInstance).isEmpty()) {
-            throw new SecurityException("An active, verified student is required.");
+
+        if (browseEligibleStudent(caller).isEmpty()) {
+            throw new SecurityException(
+                    "An email-verified student is required.");
         }
     }
 
+    private Optional<Student> browseEligibleStudent(
+            Principal caller) {
+
+        return authenticatedCaller(caller)
+                .filter(Student.class::isInstance)
+                .map(Student.class::cast)
+                .filter(student ->
+                        student.getEmailVerified() &&
+                                (student.getAccountStatus() == AccountStatus.ACTIVE
+                                        || student.getAccountStatus() == AccountStatus.PENDING));
+    }
+
     private Optional<User> activeCaller(Principal caller) {
-        // The caller comes from authentication and carries the account UUID.
+
+        return authenticatedCaller(caller)
+                .filter(User::isActive);
+    }
+
+    private Optional<User> authenticatedCaller(Principal caller) {
+
         if (caller == null || caller.getName() == null) {
             return Optional.empty();
         }
 
         UUID userId;
+
         try {
             userId = UUID.fromString(caller.getName());
         } catch (IllegalArgumentException exception) {
             return Optional.empty();
         }
 
-        return users.findById(userId).filter(User::isActive);
+        return users.findById(userId);
     }
 
     private static void validateDetails(OfferDetails details) {
+
         if (details == null) {
-            throw new IllegalArgumentException("Offer details are required.");
+            throw new IllegalArgumentException(
+                    "Offer details are required.");
         }
 
         validateText(details.getTitle(), "Title");
         validateText(details.getDescription(), "Description");
         validateText(details.getRequirements(), "Requirements");
         validateText(details.getLocation(), "Location");
+
         if (details.getInternshipType() == null) {
-            throw new IllegalArgumentException("Internship type is required.");
+            throw new IllegalArgumentException(
+                    "Internship type is required.");
         }
 
         LocalDate start = details.getStartDate();
+
         LocalDate end = details.getEndDate();
+
         if (start == null || end == null) {
-            throw new IllegalArgumentException("Start and end dates are required.");
+            throw new IllegalArgumentException(
+                    "Start and end dates are required.");
         }
+
         if (!end.isAfter(start)) {
-            throw new IllegalArgumentException("The end date must be after the start date.");
+            throw new IllegalArgumentException(
+                    "The end date must be after the start date.");
         }
     }
 
-    private static void validateText(String value, String label) {
+    private static void validateText(
+            String value, String label) {
+
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(label + " is required.");
+            throw new IllegalArgumentException(
+                    label + " is required.");
         }
+
         if (value.length() > 255) {
-            throw new IllegalArgumentException(label + " must be at most 255 characters.");
+            throw new IllegalArgumentException(
+                    label + " must be at most 255 characters.");
         }
     }
 
     private static String trimmedOrNull(String value) {
-        return value == null || value.isBlank() ? null : value.strip();
+
+        return value == null || value.isBlank()
+                ? null : value.strip();
     }
 
     private static String keywordPattern(String keyword) {
+
         String text = trimmedOrNull(keyword);
+
         if (text == null) {
             return null;
         }
-        return "%" + text.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+
+        return "%" + text.replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_") + "%";
     }
 
     private static OfferView toView(InternshipOffer offer) {
-        return new OfferView(offer.getOfferId(), offer.getTitle(), offer.getDescription(),
-                offer.getRequirements(), offer.getLocation(), offer.getInternshipType(),
-                offer.getStartDate(), offer.getEndDate(), offer.getPublishedAt(), offer.getStatus(),
-                companyId(offer), assignedRecruiterId(offer));
+
+        return new OfferView(
+                offer.getOfferId(),
+                offer.getTitle(),
+                offer.getDescription(),
+                offer.getRequirements(),
+                offer.getLocation(),
+                offer.getInternshipType(),
+                offer.getStartDate(),
+                offer.getEndDate(),
+                offer.getPublishedAt(),
+                offer.getStatus(),
+                companyId(offer),
+                assignedRecruiterId(offer));
     }
 
     private static Long companyId(InternshipOffer offer) {
-        return offer.getCompany() == null ? null : offer.getCompany().getCompanyId();
+
+        return offer.getCompany() == null
+                ? null
+                : offer.getCompany().getCompanyId();
     }
 
-    private static UUID assignedRecruiterId(InternshipOffer offer) {
-        return offer.getAssignedRecruiter() == null ? null : offer.getAssignedRecruiter().getUserId();
+    private static UUID assignedRecruiterId(
+            InternshipOffer offer) {
+
+        return offer.getAssignedRecruiter() == null
+                ? null
+                : offer.getAssignedRecruiter().getUserId();
     }
 }
