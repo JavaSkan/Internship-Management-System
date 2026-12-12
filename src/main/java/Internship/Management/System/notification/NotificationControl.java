@@ -106,7 +106,7 @@ public class NotificationControl implements INotificationManagement {
 
     private UUID requireAuthenticatedUserId() {
         // Connect this check to IUserManagement once it exposes trusted session identity.
-        throw new IllegalStateException("Authenticated notification access is unavailable");
+        throw new NotificationAccessUnavailableException();
     }
 
     private static String withReason(String message, Object details) {
