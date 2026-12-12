@@ -310,6 +310,12 @@ The final Maven regression compiled and passed all 113 tests, including 10 login
 - SD05 requires the current administrator's organization to scope the pending list. AccountRegistry.findPendingMembers(Organization) reads the SD02 institutional review records and returns their email-verified, PENDING applicants. Only students qualify for universities and only company recruiters qualify for companies. The applicant's existing-organization registration must match the request target. An organization with no eligible requests returns an empty list.
 - The query uses the organization type and its JPA Long identifier. The pending registration target and review record provide the persisted scope while M3's membership mappings are unavailable. M3 must map Company and University and their membership associations before real SD02 member requests can be persisted and exercised end to end. Recheck the mapped association at integration, especially if membership can change while a request is pending. The SD05 control must resolve and authorize the current administrator and organization before calling the registry.
 
+## SD05 Batch 2 / administrator review
+
+- The control checks the SD03 Session, administration and role authorities, and the persisted administrator's active status. It then resolves the organization's current administrator through IOrganizationManagement and compares the authenticated UUID and organization identity. Pending and rejected university succession candidates are ineligible.
+- getPendingRequests returns applicant UUID and names. getUserDetails treats the selected User as a UUID reference and returns ProfileData from a fresh, eligible applicant query. Both reads check the applicant's concrete role, pending status, verified email and actual organization association. Request selection is stateless. The no-argument validation helper checks administrator scope and the selected-user overload also checks eligibility. Approval and rejection remain outside this batch.
+- End-to-end review needs M3's real IOrganizationManagement bean and mapped organization, incumbent and member associations. The control denies review when ownership or membership cannot be established.
+
 ## Source references
 
 All supplied from the [project Drive folder](https://drive.google.com/drive/folders/1pE20v5qYJOkaHJVAxrQJ4T5K95rM9sm5); retrieved 2026-12-11. Use diagram page IDs/names to locate rules.

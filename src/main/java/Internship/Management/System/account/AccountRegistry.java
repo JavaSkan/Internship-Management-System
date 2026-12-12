@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 import java.util.List;
+import java.util.UUID;
 import java.util.Locale;
 import java.util.Objects;
 import org.springframework.dao.DuplicateKeyException;
@@ -47,6 +48,11 @@ public class AccountRegistry {
         return users.findByEmailIgnoreCase(email.strip().toLowerCase(Locale.ROOT));
     }
     @Transactional(readOnly = true)
+    public Optional<User> findById(UUID userId) {
+        return users.findById(userId);
+    }
+
+    @Transactional(readOnly = true)
     public List<User> findPendingMembers(Organization organization) {
         UserType memberType;
         Class<? extends User> memberClass;
@@ -60,6 +66,10 @@ public class AccountRegistry {
             throw new IllegalArgumentException("A university or company is required");
         }
 
+        return users.findPendingInstitutionalMembers(getOrganizationId(organization), memberType, memberClass);
+    }
+
+    public Long getOrganizationId(Organization organization) {
         Object identifier;
         try {
             identifier = entities.getEntityManagerFactory().getPersistenceUnitUtil().getIdentifier(organization);
@@ -69,7 +79,7 @@ public class AccountRegistry {
         if (!(identifier instanceof Long organizationId) || organizationId <= 0) {
             throw new IllegalArgumentException("A persisted organization with a positive Long ID is required");
         }
-        return users.findPendingInstitutionalMembers(organizationId, memberType, memberClass);
+        return organizationId;
     }
     /**
      * SD02 lookup accepts the opaque URL value, not an email or digest. A missing
