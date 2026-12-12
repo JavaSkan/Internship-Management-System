@@ -1,4 +1,5 @@
-import { addOption, detailsLink, exampleData, fillForm, setText } from "./page.js";
+import { addOption, detailsLink, exampleData, fillForm, recordItem, setText } from "./page.js";
+import { previewPath, previewRole } from "./shell.js";
 
 const data = await exampleData();
 fillForm(data.formValues);
@@ -13,22 +14,34 @@ if (search) {
         mode.value = criteria.get("mode") || "";
     }
     fillForm({ q: criteria.get("q") || "", location: criteria.get("location") || "" });
-    if (criteria.has("state")) {
-        const state = document.createElement("input");
-        state.type = "hidden";
-        state.name = "state";
-        state.value = criteria.get("state");
-        search.append(state);
+    for (const name of ["state", "role"]) {
+        if (!criteria.has(name)) continue;
+        const field = document.createElement("input");
+        field.type = "hidden";
+        field.name = name;
+        field.value = criteria.get(name);
+        search.append(field);
     }
     const offers = data.offers || [];
+    const heading = document.getElementById("offers-heading");
+    const empty = document.getElementById("empty");
+    if (previewRole === "COMPANY_RECRUITER") {
+        heading.textContent = "Assigned offers";
+        empty.textContent = "No assigned offers found.";
+    }
+    if (previewRole === "COMPANY_ADMIN") {
+        heading.textContent = "Company offers";
+        empty.textContent = "No company offers found.";
+    }
+    const publish = document.getElementById("publish-offer");
+    publish.hidden = !data.canPublish;
+    publish.href = previewPath("/offers/form.html");
     document.getElementById("empty").hidden = offers.length > 0;
     for (const offer of offers) {
-        const item = document.createElement("li");
-        item.append(offer.id == null ? offer.title : detailsLink("/offers/details.html", offer.id, offer.title),
-            " · " + offer.companyName + " · " + offer.location);
-        if (offer.workMode) item.append(" · " + offer.workMode);
-        if (offer.deadline) item.append(" · Apply by " + offer.deadline);
-        document.getElementById("offers").append(item);
+        const title = offer.id == null ? offer.title : detailsLink("/offers/details.html", offer.id, offer.title);
+        document.getElementById("offers").append(recordItem(title, [
+            offer.companyName, offer.location, offer.workMode, offer.deadline && "Apply by " + offer.deadline
+        ]));
     }
 }
 if (data.offer) {
@@ -37,5 +50,5 @@ if (data.offer) {
     }
     const apply = document.getElementById("apply");
     apply.hidden = !data.canApply;
-    apply.search = new URLSearchParams({ offerId: data.offer.id, state: data.previewState });
+    apply.href = previewPath("/applications/submit.html?" + new URLSearchParams({ offerId: data.offer.id }));
 }

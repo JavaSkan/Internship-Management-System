@@ -24,51 +24,72 @@ public final class PreviewModels {
     private static final Map<String, Object> INTERNSHIP = Map.of(
             "id", 1, "offerTitle", TITLE, "companyName", COMPANY, "studentName", STUDENT,
             "status", "APPROVED", "startDate", "2027-06-01", "endDate", "2027-08-31", "applicationId", 1);
+    private static final Map<String, Object> NOTIFICATION = Map.of(
+            "id", 1, "title", "Application status updated", "message",
+            "An internship application in your workspace has a new status.", "createdAt", "2026-12-12", "read", false);
 
     private PreviewModels() {
     }
 
-    public static Map<String, Object> forView(String view, String state) {
+    public static Map<String, Object> forView(String view, String state, String role) {
         Map<String, Object> model = new HashMap<>();
+        boolean companyAdmin = "COMPANY_ADMIN".equals(role);
+        boolean universityAdmin = "UNIVERSITY_ADMIN".equals(role);
+        boolean recruiter = "COMPANY_RECRUITER".equals(role);
+        String organizationName = universityAdmin ? "University of Tunis" : COMPANY;
+        String organizationType = universityAdmin ? "University" : "Company";
         model.put("previewState", state);
         model.put("canCreateOrganization", true);
-        model.put("canPublish", true);
+        model.put("canPublish", recruiter);
         if ("accounts/register".equals(view)) {
-            model.put("accountTypes", List.of(
-                    Map.of("value", "STUDENT", "label", "Student"),
-                    Map.of("value", "COMPANY_RECRUITER", "label", "Company recruiter"),
-                    Map.of("value", "COMPANY_ADMIN", "label", "Company administrator"),
-                    Map.of("value", "UNIVERSITY_ADMIN", "label", "University administrator")));
+            model.put("universities", List.of(Map.of("id", 1, "name", "University of Tunis")));
+            model.put("companies", List.of(Map.of("id", 2, "name", COMPANY)));
+            model.put("registrationResult", switch (state) {
+                case "error" -> Map.of("status", "VALIDATION_ERROR",
+                        "errors", List.of("Email is already registered or awaiting verification"));
+                case "mail-failed" -> Map.of("status", "EMAIL_NOT_SENT", "errors", List.of());
+                default -> Map.of("status", "VERIFICATION_EMAIL_SENT", "errors", List.of());
+            });
         }
         if ("empty".equals(state)) {
             return model;
         }
 
         switch (view) {
-            case "accounts/register" -> {
-                model.put("organizations", List.of(Map.of("id", 1, "name", "University of Tunis")));
-                model.put("formValues", Map.of("name", STUDENT, "email", EMAIL, "accountType", "STUDENT", "organizationId", "1"));
-            }
+            case "accounts/register" -> model.put("formValues", Map.of(
+                    "firstName", "Ines", "lastName", "Salem", "email", EMAIL,
+                    "userType", "STUDENT", "organizationId", "1", "studentNumber", "2026001",
+                    "academicYear", "2026–2027", "specialization", "Computer Science"));
             case "accounts/login" -> model.put("formValues", Map.of("username", EMAIL));
+            case "accounts/profile" -> model.put("profile", Map.of(
+                    "firstName", "Ines", "lastName", "Salem", "email", EMAIL, "phoneNumber", "+216 22 000 000"));
             case "accounts/verification-result" -> {
                 model.put("verificationStatus", "verified");
                 model.put("verificationMessage", "Your email address has been verified.");
             }
             case "organizations/details" -> {
-                model.put("organization", Map.of("name", COMPANY, "type", "Company",
-                        "description", "A product design and engineering studio based in Tunis."));
+                model.put("organization", Map.of("name", organizationName, "type", organizationType,
+                        "description", universityAdmin ? "A university based in Tunis." : "A product design studio based in Tunis."));
                 model.put("canVerifyMembers", true);
             }
             case "organizations/form" -> {
-                model.put("organizationType", "Company");
-                model.put("formValues", Map.of("name", COMPANY, "description", "A product design studio based in Tunis."));
+                model.put("organizationType", organizationType);
+                model.put("formValues", Map.of("name", organizationName, "description",
+                        universityAdmin ? "A university based in Tunis." : "A product design studio based in Tunis."));
             }
             case "organizations/member-verification" -> model.put("members", List.of(
-                    Map.of("id", 1, "name", "Sami Ben Ali", "email", "sami@example.org", "accountType", "Company recruiter")));
+                    universityAdmin ? Map.of("id", 1, "name", STUDENT, "email", EMAIL, "accountType", "Student")
+                            : Map.of("id", 1, "name", "Sami Ben Ali", "email", "sami@example.org", "accountType", "Company recruiter")));
+            case "organizations/succession" -> {
+                if (companyAdmin || universityAdmin) model.put("successors", List.of(
+                        Map.of("name", "Sami Ben Ali", "status", universityAdmin ? "Pending succession request" : "Eligible recruiter")));
+            }
+            case "notifications/list" -> model.put("notifications", List.of(NOTIFICATION));
+            case "notifications/details" -> model.put("notification", NOTIFICATION);
             case "offers/list" -> model.put("offers", List.of(OFFER));
             case "offers/details" -> {
                 model.put("offer", OFFER);
-                model.put("canApply", true);
+                model.put("canApply", "STUDENT".equals(role));
             }
             case "offers/form" -> model.put("formValues", OFFER);
             case "documents/list" -> model.put("documents", List.of(CV, PORTFOLIO));
@@ -82,7 +103,8 @@ public final class PreviewModels {
             case "applications/details" -> {
                 model.put("application", APPLICATION);
                 model.put("submittedDocuments", List.of(CV, PORTFOLIO));
-                model.put("canWithdraw", true);
+                model.put("canWithdraw", "STUDENT".equals(role));
+                model.put("canReview", recruiter);
             }
             case "applications/review" -> {
                 model.put("application", APPLICATION);

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Notification | IMS</title>
+    <link rel="stylesheet" href="/css/style.css?v=blue">
+    <script type="module" src="/js/shell.js"></script>
+    <script type="module" src="/js/notification.js"></script>
+</head>
+<body data-layout="workspace">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header id="site-header" class="site-header"></header>
+    <main class="page-shell" id="main-content" data-required-record="notification" data-empty-message="No notification is available.">
+        <h1>Notification</h1>
+        <p id="feedback" role="status" hidden></p>
+        <article class="panel" data-record>
+            <h2 id="notification-title"></h2>
+            <p id="notification-message"></p>
+            <p id="notification-date"></p>
+            <div id="notification-actions" class="actions"></div>
+        </article>
+        <a href="/notifications/list.html">All notifications</a>
+    </main>
+</body>
+</html>

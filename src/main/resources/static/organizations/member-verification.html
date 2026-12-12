@@ -4,29 +4,18 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Member requests | IMS</title>
-    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/style.css?v=blue">
+    <script type="module" src="/js/shell.js"></script>
     <script type="module" src="/js/organization.js"></script>
 </head>
-<body>
+<body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
-    <header class="site-header">
-        <nav class="nav-inner" aria-label="Main navigation">
-            <a class="wordmark" href="/index.html">IMS</a>
-            <div class="nav-links">
-                <a href="/offers/list.html">Offers</a>
-                <a href="/applications/list.html">Applications</a>
-                <a href="/documents/list.html">Documents</a>
-                <a href="/internships/list.html">Internships</a>
-                <a href="/organizations/details.html">Organization</a>
-            </div>
-            <a href="/accounts/login.html">Sign in</a>
-        </nav>
-    </header>
+    <header id="site-header" class="site-header"></header>
     <main class="page-shell" id="main-content">
         <h1>Member requests</h1>
         <p id="feedback" role="status" hidden></p>
         <p id="empty">No pending requests.</p>
-        <ul id="members"></ul>
+        <ul class="record-list" id="members"></ul>
         <a href="/organizations/details.html">Back to organization</a>
     </main>
 </body>

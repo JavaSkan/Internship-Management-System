@@ -27,9 +27,10 @@ class F1RenderTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-        "frontend/workspace", "accounts/register", "accounts/verification-result", "accounts/login",
+        "frontend/workspace", "accounts/register", "accounts/verification-result", "accounts/login", "accounts/profile",
         "organizations/details", "organizations/form", "organizations/member-verification", "offers/list",
         "offers/form", "offers/details", "documents/list", "applications/list", "applications/submit",
+        "organizations/succession", "notifications/list", "notifications/details",
         "applications/details", "applications/review", "internships/list", "internships/details"
     })
     void servesEachPageAndItsPreviewStates(String view) throws Exception {
@@ -42,6 +43,8 @@ class F1RenderTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.previewState").value(state));
         }
+        mvc.perform(get("/api/preview").param("view", view).param("state", "load-error"))
+                .andExpect(status().isServiceUnavailable());
     }
 
     @Test
@@ -72,6 +75,9 @@ class F1RenderTest {
 
     @Test
     void universityReviewIsForAStudentConfirmedApplication() throws Exception {
+        mvc.perform(get("/api/preview").param("view", "applications/list")
+                        .param("stage", "university").param("state", "populated"))
+                .andExpect(jsonPath("$.applications[0].status").value("STUDENT_CONFIRMED"));
         mvc.perform(get("/api/preview").param("view", "applications/review")
                         .param("stage", "university").param("state", "populated"))
                 .andExpect(jsonPath("$.reviewStage").value("university"))

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Profile | IMS</title>
+    <link rel="stylesheet" href="/css/style.css?v=blue">
+    <script type="module" src="/js/shell.js"></script>
+    <script type="module" src="/js/profile.js"></script>
+</head>
+<body data-layout="workspace">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header id="site-header" class="site-header"></header>
+    <main class="page-shell" id="main-content" data-required-record="profile" data-empty-message="No profile is available.">
+        <h1>Profile</h1>
+        <p id="feedback" role="status" hidden></p>
+        <form class="panel form-grid" data-record data-pending method="post">
+            <div class="field-columns">
+                <div class="field"><label for="firstName">First name</label><input id="firstName" name="firstName" autocomplete="given-name" required></div>
+                <div class="field"><label for="lastName">Last name</label><input id="lastName" name="lastName" autocomplete="family-name" required></div>
+            </div>
+            <div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" readonly></div>
+            <div class="field"><label for="phoneNumber">Phone number</label><input id="phoneNumber" name="phoneNumber" type="tel" autocomplete="tel"></div>
+            <div><button type="submit">Save profile</button></div>
+        </form>
+    </main>
+</body>
+</html>

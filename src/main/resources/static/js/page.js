@@ -1,4 +1,8 @@
-// Normal pages start empty while their business APIs are under development.
+import { isPreview, previewPath, previewRole } from "./shell.js";
+
+const main = document.getElementById("main-content");
+const isWorkspace = document.body.dataset.layout === "workspace";
+
 export function feedback(message) {
     const output = document.getElementById("feedback");
     output.textContent = message;
@@ -31,23 +35,98 @@ export function addOption(select, value, text) {
 export function detailsLink(path, id, text) {
     const url = new URL(path, location.origin);
     url.searchParams.set("id", id);
-    const state = new URLSearchParams(location.search).get("state");
-    if (state) url.searchParams.set("state", state);
     const link = document.createElement("a");
-    link.href = url.href;
+    link.href = previewPath(url.pathname + url.search);
     link.textContent = text;
     return link;
 }
 
-// Only the separately launched test frontend serves sample JSON.
+export function statusLabel(status) {
+    if (typeof status !== "string" || !/^[A-Z_]+$/.test(status)) return status;
+    return status[0] + status.slice(1).toLowerCase().replaceAll("_", " ");
+}
+
+export function recordItem(title, metadata = [], actions = []) {
+    const row = document.createElement("li");
+    const summary = document.createElement("div");
+    summary.className = "record-summary";
+    if (typeof title === "string") {
+        const name = document.createElement("strong");
+        name.textContent = title;
+        summary.append(name);
+    } else {
+        summary.append(title);
+    }
+    const details = metadata.filter(Boolean);
+    if (details.length) {
+        const description = document.createElement("p");
+        description.textContent = details.join(" · ");
+        summary.append(description);
+    }
+    row.append(summary);
+    if (actions.length) {
+        const controls = document.createElement("div");
+        controls.className = "actions";
+        controls.append(...actions);
+        row.append(controls);
+    }
+    return row;
+}
+
+function pageStatus(message, type, retry = false) {
+    main.dataset.loadState = type;
+    let status = document.getElementById("page-status");
+    if (!status) {
+        status = document.createElement("div");
+        status.id = "page-status";
+        status.setAttribute("role", "status");
+        main.querySelector("h1").after(status);
+    }
+    status.className = "page-state notice" + (type === "error" ? " notice-error" : "");
+    status.hidden = !message;
+    const text = document.createElement("p");
+    text.textContent = message;
+    status.replaceChildren(text);
+    if (retry) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Retry";
+        button.addEventListener("click", () => location.reload());
+        status.append(button);
+    }
+}
+
+function showRecord(data) {
+    const requiredRecord = main.dataset.requiredRecord;
+    if (!requiredRecord) return;
+    const found = Boolean(data[requiredRecord]);
+    main.dataset.hasRecord = String(found);
+    if (!found && !document.getElementById("empty")) {
+        pageStatus(main.dataset.emptyMessage, "empty");
+    }
+}
+
+// Sample records are only served by the F1 test application.
 export async function exampleData() {
     const query = new URLSearchParams(location.search);
-    if (!query.has("state")) return {};
+    if (!isPreview) {
+        if (isWorkspace) pageStatus("Live data is currently unavailable for this page.", "unavailable");
+        return {};
+    }
     query.set("view", location.pathname.slice(1).replace(/\.html$/, ""));
+    query.set("role", previewRole);
+    if (isWorkspace) {
+        main.setAttribute("aria-busy", "true");
+        pageStatus("Loading…", "loading");
+    }
     try {
         const response = await fetch("/api/preview?" + query, { headers: { Accept: "application/json" } });
         if (!response.ok) throw new Error("Example unavailable");
         const data = await response.json();
+        if (isWorkspace) {
+            pageStatus("", "ready");
+            showRecord(data);
+        }
         feedback(data.errorMessage || "");
         for (const [name, message] of Object.entries(data.fieldErrors || {})) {
             const field = document.getElementById(name);
@@ -59,8 +138,11 @@ export async function exampleData() {
         }
         return data;
     } catch {
-        feedback("Sample data is available in the test frontend.");
+        if (isWorkspace) pageStatus("Could not load this page’s data.", "error", true);
+        else feedback("Sample data is available in the test frontend.");
         return {};
+    } finally {
+        if (isWorkspace) main.removeAttribute("aria-busy");
     }
 }
 

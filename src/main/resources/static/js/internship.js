@@ -1,17 +1,17 @@
-import { detailsLink, exampleData, setText } from "./page.js";
+import { detailsLink, exampleData, recordItem, setText, statusLabel } from "./page.js";
 
 const data = await exampleData();
 for (const internship of data.internships || []) {
     document.getElementById("empty").hidden = true;
-    const row = document.createElement("li");
-    row.append(detailsLink("/internships/details.html", internship.id, internship.offerTitle),
-        " · " + internship.companyName + " · " + internship.startDate + " – " + internship.endDate + " · " + internship.status);
-    document.getElementById("internships").append(row);
+    const dates = [internship.startDate, internship.endDate].filter(Boolean).join(" – ");
+    const link = detailsLink("/internships/details.html", internship.id, internship.offerTitle);
+    document.getElementById("internships").append(recordItem(link, [internship.companyName, dates, statusLabel(internship.status)]));
 }
 if (data.internship) {
-    for (const key of ["offerTitle", "companyName", "studentName", "startDate", "endDate", "status"]) {
+    for (const key of ["offerTitle", "companyName", "studentName", "startDate", "endDate"]) {
         setText(key, data.internship[key]);
     }
+    setText("status", statusLabel(data.internship.status));
     if (data.internship.applicationId) {
         const link = document.getElementById("application-link");
         link.hidden = false;

@@ -4,18 +4,28 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Internship Management System</title>
-    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/style.css?v=blue">
+    <script type="module" src="/js/shell.js"></script>
     <script src="/js/main.js" defer></script>
 </head>
-<body>
-    <main class="page-shell">
-        <h1>Internship Management System</h1>
+<body data-layout="public">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header id="site-header" class="site-header"></header>
+    <main class="page-shell" id="main-content">
+        <section class="home-intro">
+            <h1>Internship Management System</h1>
+            <p>Browse internship offers, follow applications, and manage placements in one workspace.</p>
+            <div class="actions">
+                <a class="btn" href="/accounts/register.html">Create an account</a>
+                <a class="btn btn-secondary" href="/offers/list.html?state=populated&amp;role=STUDENT">Open role preview</a>
+                <a href="/frontend/workspace.html">Explore the walkthrough</a>
+            </div>
+        </section>
         <section class="panel">
             <h2>Backend connection</h2>
             <button id="test-message" type="button">Test connection</button>
             <p id="message" role="status" aria-live="polite"></p>
         </section>
-        <a href="/accounts/login.html">Sign in</a> · <a href="/frontend/workspace.html">Explore the frontend</a>
     </main>
 </body>
 </html>

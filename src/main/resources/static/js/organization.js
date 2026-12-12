@@ -1,4 +1,4 @@
-import { exampleData, fillForm, pendingAction, setText } from "./page.js";
+import { exampleData, fillForm, pendingAction, recordItem, setText } from "./page.js";
 
 const data = await exampleData();
 fillForm(data.formValues);
@@ -8,8 +8,10 @@ if (data.organization) {
 }
 for (const member of data.members || []) {
     document.getElementById("empty").hidden = true;
-    const row = document.createElement("li");
-    row.append(member.name + " · " + member.accountType + " · " + member.email + " ",
-        pendingAction("Approve"), " ", pendingAction("Reject"));
-    document.getElementById("members").append(row);
+    document.getElementById("members").append(recordItem(member.name, [member.accountType, member.email],
+        [pendingAction("Approve"), pendingAction("Reject")]));
+}
+for (const successor of data.successors || []) {
+    document.getElementById("empty").hidden = true;
+    document.getElementById("successors").append(recordItem(successor.name, [successor.status]));
 }

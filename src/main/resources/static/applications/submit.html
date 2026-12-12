@@ -4,30 +4,22 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Submit application | IMS</title>
-    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/style.css?v=blue">
+    <script type="module" src="/js/shell.js"></script>
     <script type="module" src="/js/application.js"></script>
 </head>
-<body>
+<body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
-    <header class="site-header">
-        <nav class="nav-inner" aria-label="Main navigation">
-            <a class="wordmark" href="/index.html">IMS</a>
-            <div class="nav-links">
-                <a href="/offers/list.html">Offers</a>
-                <a href="/applications/list.html">Applications</a>
-                <a href="/documents/list.html">Documents</a>
-                <a href="/internships/list.html">Internships</a>
-                <a href="/organizations/details.html">Organization</a>
-            </div>
-            <a href="/accounts/login.html">Sign in</a>
-        </nav>
-    </header>
-    <main class="page-shell" id="main-content">
+    <header id="site-header" class="site-header"></header>
+    <main class="page-shell" id="main-content" data-required-record="offer" data-empty-message="Select an offer before submitting an application.">
         <h1>Submit application</h1>
         <p id="feedback" role="status" hidden></p>
-        <p id="offer-description">Choose an offer and select a saved CV before submitting.</p>
-        <a href="/offers/list.html">Browse offers</a> · <a href="/documents/list.html">Manage documents</a>
-        <form class="panel form-grid" method="post" data-pending>
+        <p data-record id="offer-description">Choose an offer and select a saved CV before submitting.</p>
+        <div class="actions">
+            <a href="/offers/list.html">Browse offers</a>
+            <a href="/documents/list.html">Manage documents</a>
+        </div>
+        <form data-record class="panel form-grid" method="post" data-pending>
             <div class="field">
                 <label for="cvId">CV</label>
                 <select id="cvId" name="cvId" required aria-describedby="cvId-error">
