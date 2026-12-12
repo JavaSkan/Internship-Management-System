@@ -37,6 +37,11 @@ public class AccountRegistry {
     public boolean emailExists(String email) {
         return email != null && !email.isBlank() && users.existsByEmailIgnoreCase(email.strip());
     }
+    @Transactional(readOnly = true)
+    public Optional<User> findByEmail(String email) {
+        if(email==null || email.isBlank()) return Optional.empty();
+        return users.findByEmailIgnoreCase(email.strip().toLowerCase(Locale.ROOT));
+    }
     /**
      * SD02 lookup accepts the opaque URL value, not an email or digest. A missing
      * token/registration is distinct from an expired or consumed token. The latter

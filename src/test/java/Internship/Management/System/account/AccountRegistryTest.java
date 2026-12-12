@@ -6,6 +6,19 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
 class AccountRegistryTest {
+    @Test void lookupUsesRegisteredAccountsAndCanonicalEmailOnly() {
+        var users=mock(UserRepository.class);
+        var pending=mock(PendingRegistrationRepository.class);
+        var entities=mock(EntityManager.class);
+        var tokens=mock(VerificationTokenRepository.class);
+        var registry=new AccountRegistry(users,pending,mock(org.springframework.security.crypto.password.PasswordEncoder.class),entities,tokens,mock(RegistrationOrganizations.class));
+        assertTrue(registry.findByEmail(null).isEmpty()); assertTrue(registry.findByEmail(" ").isEmpty());
+        verifyNoInteractions(users);
+        when(users.findByEmailIgnoreCase("ada@example.test")).thenReturn(java.util.Optional.empty());
+        assertTrue(registry.findByEmail(" ADA@example.test ").isEmpty());
+        verify(users).findByEmailIgnoreCase("ada@example.test");
+        verifyNoInteractions(pending,entities,tokens);
+    }
     @Test void hashesPasswordAndInsertsPendingDataWithoutCreatingUser() {
         var users=mock(UserRepository.class);
         var entities=mock(EntityManager.class);
