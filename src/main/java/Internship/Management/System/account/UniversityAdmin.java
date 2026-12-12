@@ -29,6 +29,12 @@ public class UniversityAdmin extends Administrator {
     @Override public UserType getUserType() { return UserType.UNIVERSITY_ADMIN; }
     public University getUniversity() { return university; }
     public SuccessionStatus getSuccessionStatus() { return successionStatus; }
+    void initializeSuccessionCandidate() {
+        if (university != null || successionStatus != null) {
+            throw new IllegalStateException("Only an unassigned administrator can become a pending candidate");
+        }
+        successionStatus = SuccessionStatus.PENDING;
+    }
     @Override protected Organization organizationContext() { return university; }
     @Override protected SuccessionStatus successionContext() { return successionStatus; }
     @Override protected void requirePersistenceMappings() {

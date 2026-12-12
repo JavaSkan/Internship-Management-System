@@ -41,3 +41,4 @@ application-local.properties
 
 # Logs
 *.log
+/src/test/

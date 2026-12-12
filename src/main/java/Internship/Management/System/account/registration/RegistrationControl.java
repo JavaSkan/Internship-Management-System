@@ -5,8 +5,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.util.UriComponentsBuilder;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.time.Clock;
@@ -73,16 +71,7 @@ public class RegistrationControl {
         return registry.storePendingRegistration(data,type);
     }
     public VerificationToken generateVerificationLink(PendingRegistration registration) {
-        //URI is a compact sequence of characters that identifies an abstract or physical resource (location)
-        URI endpoint = URI.create(verificationUrl);
-        if (!endpoint.isAbsolute() || !("https".equals(endpoint.getScheme()) || "http".equals(endpoint.getScheme()))
-                || endpoint.getHost()==null || endpoint.getRawQuery()!=null || endpoint.getFragment()!=null || endpoint.getUserInfo()!=null)
-            throw new IllegalStateException("Configure an absolute HTTP(S) ims.registration.verification-url without query or fragment");
-        byte[] bytes = new byte[32]; random.nextBytes(bytes);
-        String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        VerificationToken token = new VerificationToken(digest(raw),registration,clock);
-        token.setVerificationLink(UriComponentsBuilder.fromUri(endpoint).queryParam("token",raw).build().toUriString());
-        return token;
+        return new VerificationLinkIssuer(clock, random, verificationUrl).issue(registration);
     }
     /** SHA-256 of the opaque bearer value; SD02 must use the same digest algorithm. */
     public static String digest(String raw) {
