@@ -323,6 +323,32 @@ The final Maven regression compiled and passed all 113 tests, including 10 login
 - Before authorizing a request, SD03 compares the session's login-time status with the persisted status. A changed status invalidates that HTTP session and redirects to login, where the existing access policy runs again. This also covers sessions established concurrently with the decision. The status check adds one scalar database read to authenticated requests.
 - Production integration still requires M3's persisted membership and incumbent associations and M5's transaction-participating notification adapter. Verify the locking and rollback behavior on an isolated PostgreSQL schema before shared deployment.
 
+## SD05 Batch 4 / REST contract for M2
+
+Use the existing Spring Security HTTP session cookie. The API resolves the current organization from the session and checks current administrator ownership. Applicant UUIDs come from the list. Requests have no administrator or organization ID field.
+
+| Method and path | Request | Success |
+| --- | --- | --- |
+| GET `/api/institutional-verification/requests` | No body | 200, JSON array of `{"userId":"<uuid>","firstName":"Ada","lastName":"Lovelace"}`. Empty lists return `[]`. |
+| GET `/api/institutional-verification/requests/{userId}` | Applicant UUID in path | 200, `{"firstName":"Ada","lastName":"Lovelace","email":"ada@example.test","phoneNumber":"1234"}`. Phone may be null. |
+| GET `/api/institutional-verification/csrf` | No body | 200, `{"headerName":"X-CSRF-TOKEN","token":"<token>"}`. |
+| POST `/api/institutional-verification/requests/{userId}/decision` | `Content-Type: application/json`, CSRF header from the previous endpoint, and `{"decision":"ACCEPT"}` or `{"decision":"REJECT"}` | 204, empty body. Refresh the pending list after success. |
+
+Errors return JSON with `code` and `message`, for example `{"code":"REQUEST_NOT_FOUND","message":"Pending institutional verification request was not found."}`. Use the code to drive the UI.
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` | Invalid UUID, malformed JSON, missing decision or a decision other than uppercase ACCEPT or REJECT. |
+| 401 | `AUTHENTICATION_REQUIRED` | No authenticated session or the session's account status changed. Sign in again. |
+| 403 | `FORBIDDEN`, `INVALID_CSRF_TOKEN` | Wrong role, access level or current administrator, or missing/invalid CSRF header. A POST can fail CSRF before authentication. Obtain a fresh token after signing in. |
+| 404 | `REQUEST_NOT_FOUND` | Applicant is missing, outside the administrator's scope, or no longer pending. |
+| 409 | `DECISION_CONFLICT` | A request that passed validation became ineligible before the decision was applied. Reload the pending list. |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | The decision body requires JSON. |
+| 500 | `INTERNAL_ERROR` | An unexpected error occurred while processing the request. |
+| 503 | `DEPENDENCY_UNAVAILABLE` | Required organization or notification integration is unavailable. |
+
+SD05 serves JSON without view templates. SD01 through SD03 still use their existing MVC entry points in this checkout. M3 must supply persisted organization, incumbent and membership mappings. M5 must persist notifications in the decision transaction. Verify the integrated flow on isolated PostgreSQL.
+
 ## Source references
 
 All supplied from the [project Drive folder](https://drive.google.com/drive/folders/1pE20v5qYJOkaHJVAxrQJ4T5K95rM9sm5); retrieved 2026-12-11. Use diagram page IDs/names to locate rules.

@@ -40,6 +40,14 @@ public class InstitutionalVerificationControl {
         if (!sameOrganization(ownOrganization, organization)) {
             throw denied();
         }
+        return pendingRequests(ownOrganization);
+    }
+
+    public List<PendingRequest> getPendingRequests() {
+        return pendingRequests(validateRequest().organization());
+    }
+
+    private List<PendingRequest> pendingRequests(Organization ownOrganization) {
         return accounts.findPendingMembers(ownOrganization).stream()
                 .filter(user -> isPendingMember(user, ownOrganization))
                 .map(user -> {
@@ -50,19 +58,23 @@ public class InstitutionalVerificationControl {
     }
 
     public ProfileData getUserDetails(User user) {
-        return validateRequest(user).getPersonalData();
+        return getUserDetailsById(user == null ? null : user.getUserId());
     }
 
-    private User validateRequest(User user) {
+    public ProfileData getUserDetailsById(UUID userId) {
+        return validateRequest(userId).getPersonalData();
+    }
+
+    private User validateRequest(UUID userId) {
         Organization organization = validateRequest().organization();
-        if (user == null || user.getUserId() == null) {
-            throw denied();
+        if (userId == null) {
+            throw new RequestUnavailableException();
         }
         return accounts.findPendingMembers(organization).stream()
-                .filter(member -> user.getUserId().equals(member.getUserId()))
+                .filter(member -> userId.equals(member.getUserId()))
                 .filter(member -> isPendingMember(member, organization))
                 .findFirst()
-                .orElseThrow(InstitutionalVerificationControl::denied);
+                .orElseThrow(RequestUnavailableException::new);
     }
 
     @Autowired(required = false)
@@ -72,14 +84,19 @@ public class InstitutionalVerificationControl {
 
     @Transactional
     public void submitDecision(User user, Decision decision) {
-        User selected = validateRequest(user);
+        submitDecisionById(user == null ? null : user.getUserId(), decision);
+    }
+
+    @Transactional
+    public void submitDecisionById(UUID userId, Decision decision) {
+        User selected = validateRequest(userId);
         if (decision == null) throw new IllegalArgumentException("A verification decision is required");
 
-        User pending = accounts.findByIdForDecision(selected.getUserId()).orElseThrow(InstitutionalVerificationControl::denied);
+        User pending = accounts.findByIdForDecision(selected.getUserId()).orElseThrow(DecisionConflictException::new);
         ReviewScope scope = validateRequest();
         if (!isPendingMember(pending, scope.organization()) || accounts.findPendingMembers(scope.organization()).stream()
                 .noneMatch(member -> pending.getUserId().equals(member.getUserId()))) {
-            throw denied();
+            throw new DecisionConflictException();
         }
         if (notifications == null) {
             throw new UnsupportedOperationException("M5 INotificationManagement is unavailable");
@@ -166,5 +183,14 @@ public class InstitutionalVerificationControl {
 
     public record PendingRequest(UUID userId, String firstName, String lastName) { }
     public enum Decision { ACCEPT, REJECT }
+
+    static final class RequestUnavailableException extends AccessDeniedException {
+        RequestUnavailableException() { super("Pending institutional verification request was not found"); }
+    }
+
+    static final class DecisionConflictException extends AccessDeniedException {
+        DecisionConflictException() { super("Institutional verification request changed before the decision"); }
+    }
+
     private record ReviewScope(Administrator administrator, Organization organization) { }
 }

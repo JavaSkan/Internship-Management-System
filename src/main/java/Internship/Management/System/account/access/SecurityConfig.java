@@ -3,21 +3,28 @@ package Internship.Management.System.account.access;
 import jakarta.servlet.DispatcherType;
 import Internship.Management.System.account.AccountRegistry;
 import Internship.Management.System.account.UserType;
+import Internship.Management.System.organization.InstitutionalVerificationController;
+import Internship.Management.System.organization.InstitutionalVerificationError;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
+import org.springframework.security.web.authentication.Http403ForbiddenEntryPoint;
 import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 
 import java.util.List;
 import static org.springframework.security.authorization.AuthorizationManagers.*;
@@ -53,13 +60,30 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, HttpSessionSecurityContextRepository contexts,
                                             HttpSessionCsrfTokenRepository csrfTokens, AccountRegistry accounts) throws Exception {
+        var institutionalApi = PathPatternRequestMatcher.withDefaults()
+                .matcher(InstitutionalVerificationController.BASE_PATH + "/**");
+        var institutionalAdmin = anyOf(gate(UNIVERSITY_ADMIN, ADMINISTRATION), gate(COMPANY_ADMIN, ADMINISTRATION));
+        String requests = InstitutionalVerificationController.REQUESTS_PATH;
         return http
                 .securityContext(config -> config.securityContextRepository(contexts))
-                .addFilterBefore(new AccountStatusSessionFilter(accounts), AuthorizationFilter.class)
+                .addFilterBefore(new AccountStatusSessionFilter(accounts, institutionalApi), AuthorizationFilter.class)
                 .csrf(config -> config.csrfTokenRepository(csrfTokens))
+                .exceptionHandling(errors -> errors
+                        .defaultAuthenticationEntryPointFor((request, response, failure) ->
+                                InstitutionalVerificationError.AUTHENTICATION_REQUIRED.writeTo(response), institutionalApi)
+                        .defaultAuthenticationEntryPointFor(new Http403ForbiddenEntryPoint(), AnyRequestMatcher.INSTANCE)
+                        .defaultAccessDeniedHandlerFor((request, response, failure) -> {
+                            var error = failure instanceof CsrfException ? InstitutionalVerificationError.INVALID_CSRF_TOKEN
+                                    : InstitutionalVerificationError.FORBIDDEN;
+                            error.writeTo(response);
+                        }, institutionalApi)
+                        .defaultAccessDeniedHandlerFor(new AccessDeniedHandlerImpl(), AnyRequestMatcher.INSTANCE))
                 .requestCache(config -> config.disable())
                 .authorizeHttpRequests(routes -> routes
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.GET, requests, requests + "/{userId}",
+                                InstitutionalVerificationController.CSRF_PATH).access(institutionalAdmin)
+                        .requestMatchers(HttpMethod.POST, requests + "/{userId}/decision").access(institutionalAdmin)
                         .requestMatchers(HttpMethod.GET, "/", LoginController.LOGIN, "/accounts/register",
                                 "/accounts/register/options", "/accounts/verify", "/css/**", "/js/**", "/vendor/**").permitAll()
                         .requestMatchers(HttpMethod.POST, LoginController.LOGIN, "/accounts/register",
