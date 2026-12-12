@@ -1,6 +1,10 @@
 package Internship.Management.System.account.registration;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
 
 import java.util.Optional;
 
@@ -10,4 +14,8 @@ public interface PendingRegistrationRepository extends JpaRepository<PendingRegi
     Optional<PendingRegistration> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from PendingRegistration p where p.email = :email")
+    Optional<PendingRegistration> findForUpdate(@Param("email") String email);
 }

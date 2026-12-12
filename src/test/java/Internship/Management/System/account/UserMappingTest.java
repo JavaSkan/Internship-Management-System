@@ -2,6 +2,8 @@ package Internship.Management.System.account;
 
 import Internship.Management.System.account.registration.PendingRegistration;
 import Internship.Management.System.account.registration.VerificationToken;
+import Internship.Management.System.account.registration.InstitutionalReviewRequest;
+import Internship.Management.System.organization.succession.SuccessionRequest;
 import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.hibernate.boot.spi.MetadataImplementor;
@@ -21,9 +23,10 @@ class UserMappingTest {
                     .addAnnotatedClass(Student.class).addAnnotatedClass(CompanyRecruiter.class)
                     .addAnnotatedClass(CompanyAdmin.class).addAnnotatedClass(UniversityAdmin.class)
                     .addAnnotatedClass(PendingRegistration.class).addAnnotatedClass(VerificationToken.class)
+                    .addAnnotatedClass(InstitutionalReviewRequest.class).addAnnotatedClass(SuccessionRequest.class)
                     .buildMetadata();
             assertDoesNotThrow(metadata::validate);
-            assertEquals(8, metadata.getEntityBindings().size());
+            assertEquals(10, metadata.getEntityBindings().size());
         } finally {
             StandardServiceRegistryBuilder.destroy(registry);
         }

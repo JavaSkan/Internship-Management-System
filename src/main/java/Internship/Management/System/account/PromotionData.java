@@ -7,7 +7,7 @@ import java.util.UUID;
 
 /** M1 succession snapshot; contains an existing hash, never a plaintext password. */
 public record PromotionData(UUID userId, ProfileData profile, String passwordHash,
-                            LocalDateTime createdAt, Boolean emailVerified, List<Notification> notifications) {
+                            LocalDateTime createdAt, boolean emailVerified, List<Notification> notifications) {
     public PromotionData {
         notifications = List.copyOf(notifications);
     }
