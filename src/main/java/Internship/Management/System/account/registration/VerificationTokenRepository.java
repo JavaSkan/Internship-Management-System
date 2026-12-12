@@ -2,6 +2,10 @@ package Internship.Management.System.account.registration;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
 
 import java.util.Optional;
 
@@ -10,4 +14,9 @@ public interface VerificationTokenRepository extends JpaRepository<VerificationT
 
     @EntityGraph(attributePaths = "pendingRegistration")
     Optional<VerificationToken> findByTokenDigest(String tokenDigest);
+
+    /** Write-transaction lookup; serializes consumption of this link. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from VerificationToken t join fetch t.pendingRegistration where t.tokenDigest = :digest")
+    Optional<VerificationToken> findForVerification(@Param("digest") String digest);
 }

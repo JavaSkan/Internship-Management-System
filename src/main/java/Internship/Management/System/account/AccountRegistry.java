@@ -39,6 +39,13 @@ public class AccountRegistry {
                 .filter(token -> token.getPendingRegistration() != null)
                 .map(token -> new TokenAndRegistration(token, token.getPendingRegistration()));
     }
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<TokenAndRegistration> findTokenAndRegistrationForUpdate(String rawToken) {
+        if (rawToken == null || !rawToken.matches("[A-Za-z0-9_-]{43}")) return Optional.empty();
+        return tokens.findForVerification(RegistrationControl.digest(rawToken))
+                .filter(token -> token.getPendingRegistration() != null) //if the token has an active pending registration, return it in an optional
+                .map(token -> new TokenAndRegistration(token, token.getPendingRegistration())); //if the operation above succeeds, combine the token and its pending Registration
+    }
     public boolean pendingEmailExists(String email) { return pending.existsByEmail(email); }
     /**
      * Called only after successful token validation by the future SD02 control.
