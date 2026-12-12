@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Email verification | IMS</title>
+    <link rel="stylesheet" href="/css/style.css?v=blue">
+    <script type="module" src="/js/shell.js?v=preview-2"></script>
+    <script type="module" src="/js/account.js?v=preview-2"></script>
+</head>
+<body data-layout="public">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header id="site-header" class="site-header"></header>
+    <main class="page-shell auth-page" id="main-content">
+        <h1>Email verification</h1>
+        <p id="feedback" role="status" hidden></p>
+        <section class="panel">
+            <h2 id="verification-title">Check your inbox</h2>
+            <p id="verification-message">Open the link in your verification email.</p>
+            <a href="/accounts/login.html">Continue to sign in</a>
+        </section>
+        <form class="panel form-grid" method="post" data-pending>
+            <div class="field">
+                <label for="email">Registered email address</label>
+                <input id="email" name="email" type="email" required aria-describedby="email-error">
+                <span id="email-error" class="field-error"></span>
+            </div>
+            <div><button type="submit">Send a new link</button></div>
+        </form>
+    </main>
+</body>
+</html>

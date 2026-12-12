@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Publish an offer | IMS</title>
+    <link rel="stylesheet" href="/css/style.css?v=blue">
+    <script type="module" src="/js/shell.js?v=preview-2"></script>
+    <script type="module" src="/js/offer.js?v=preview-2"></script>
+</head>
+<body data-layout="workspace">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header id="site-header" class="site-header"></header>
+    <main class="page-shell" id="main-content">
+        <h1>Publish an offer</h1>
+        <p id="feedback" role="status" hidden></p>
+        <form class="panel form-grid" method="post" data-pending>
+            <div class="field">
+                <label for="title">Internship title</label>
+                <input id="title" name="title" type="text" required aria-describedby="title-error">
+                <span id="title-error" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label for="location">Location</label>
+                <input id="location" name="location" type="text" required aria-describedby="location-error">
+                <span id="location-error" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label for="description">Internship description</label>
+                <textarea id="description" name="description" rows="4" required aria-describedby="description-error"></textarea>
+                <span id="description-error" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label for="deadline">Application deadline</label>
+                <input id="deadline" name="deadline" type="date" required aria-describedby="deadline-error">
+                <span id="deadline-error" class="field-error"></span>
+            </div>
+            <div><button type="submit">Publish offer</button></div>
+        </form>
+        <a href="/offers/list.html">Back to offers</a>
+    </main>
+</body>
+</html>

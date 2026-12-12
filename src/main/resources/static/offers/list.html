@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Internship offers | IMS</title>
+    <link rel="stylesheet" href="/css/style.css?v=blue">
+    <script type="module" src="/js/shell.js?v=preview-2"></script>
+    <script type="module" src="/js/offer.js?v=preview-2"></script>
+</head>
+<body data-layout="workspace">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header id="site-header" class="site-header"></header>
+    <main class="page-shell" id="main-content">
+        <h1>Internship offers</h1>
+        <p id="feedback" role="status" hidden></p>
+        <a class="btn" id="publish-offer" href="/offers/form.html" hidden>Publish an offer</a>
+        <form class="panel search-panel" role="search" method="get" action="/offers/list.html">
+            <div class="search-fields">
+                <div class="field">
+                    <label for="q">Title or company</label>
+                    <input id="q" type="search" name="q" aria-describedby="q-error">
+                    <span class="field-error" id="q-error"></span>
+                </div>
+                <div class="field">
+                    <label for="location">Location</label>
+                    <input id="location" name="location" aria-describedby="location-error">
+                    <span class="field-error" id="location-error"></span>
+                </div>
+                <div id="work-mode-filter" class="field" hidden>
+                    <label for="mode">Work mode</label>
+                    <select id="mode" name="mode" aria-describedby="mode-error" disabled>
+                        <option value="">All work modes</option>
+                    </select>
+                    <span class="field-error" id="mode-error"></span>
+                </div>
+            </div>
+            <div class="actions"><button>Search</button><a href="/offers/list.html">Clear filters</a></div>
+        </form>
+        <h2 id="offers-heading">Open offers</h2>
+        <p id="empty">No open offers found.</p>
+        <ul class="record-list" id="offers"></ul>
+    </main>
+</body>
+</html>
