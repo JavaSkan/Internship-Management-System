@@ -1,5 +1,5 @@
-import { addOption, detailsLink, exampleData, fillForm, recordItem, setText } from "./page.js";
-import { previewPath, previewRole } from "./shell.js";
+import { addOption, detailsLink, exampleData, fillForm, recordItem, setText } from "./page.js?v=preview-2";
+import { previewPath, previewRole } from "./shell.js?v=preview-2";
 
 const data = await exampleData();
 fillForm(data.formValues);

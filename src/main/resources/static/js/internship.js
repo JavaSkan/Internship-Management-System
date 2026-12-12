@@ -1,4 +1,4 @@
-import { detailsLink, exampleData, recordItem, setText, statusLabel } from "./page.js";
+import { detailsLink, exampleData, recordItem, setText, statusLabel } from "./page.js?v=preview-2";
 
 const data = await exampleData();
 for (const internship of data.internships || []) {

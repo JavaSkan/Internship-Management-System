@@ -73,8 +73,9 @@ needs. In the corresponding feature script, fetch the same path, check
 | Offers | `/api/offers` |
 | Organizations | `/api/organizations` |
 
-The feature controllers currently have no business implementations. Their
-screens display empty states and explain when an action is pending. Sample
-records belong to the test source set. To exercise a populated or error state,
-run the test launcher `preview.F1Preview` and open, for example,
-`/applications/list.html?state=populated` or `/applications/submit.html?state=error`.
+To try the screens with fictional records, open **Open role preview** on the
+homepage or go to `/applications/list.html?state=populated`. Use **Page state**
+to switch between sample records, an empty page and error states. The mock
+preview uses the bundled fixtures when the test endpoint is unavailable, so it
+works with either the main app or the `preview.F1Preview` launcher. Mock
+actions do not save records.

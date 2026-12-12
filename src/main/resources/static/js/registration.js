@@ -1,5 +1,5 @@
-import { exampleData, feedback, fillForm } from "./page.js";
-import { isPreview } from "./shell.js";
+import { exampleData, feedback, fillForm } from "./page.js?v=preview-2";
+import { isPreview } from "./shell.js?v=preview-2";
 
 const registrationUrl = "/api/registration";
 const form = document.getElementById("registration-form");
@@ -160,7 +160,7 @@ form.addEventListener("submit", async event => {
     try {
         if (isPreview) {
             if (preview.registrationResult) showResult(preview.registrationResult);
-            else feedback("This mock preview is unavailable. Start the F1 preview to try registration.");
+            else feedback("Could not load the mock registration data.");
             return;
         }
         const response = await fetch(registrationUrl, {

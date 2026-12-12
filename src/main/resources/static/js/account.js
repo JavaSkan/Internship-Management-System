@@ -1,4 +1,4 @@
-import { exampleData, fillForm, setText } from "./page.js";
+import { exampleData, fillForm, setText } from "./page.js?v=preview-2";
 
 const data = await exampleData();
 if (data.verificationMessage) {

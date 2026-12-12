@@ -60,8 +60,31 @@ class F1RenderTest {
         mvc.perform(get("/api/preview").param("view", "applications/list").param("state", "populated"))
                 .andExpect(jsonPath("$.applications[0].offerTitle").value("Product design intern"))
                 .andExpect(jsonPath("$.applications[0].id").value(1));
+        mvc.perform(get("/api/preview").param("view", "applications/details")
+                        .param("state", "populated").param("id", "2"))
+                .andExpect(jsonPath("$.application.id").value(2))
+                .andExpect(jsonPath("$.application.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.canConfirm").value(true));
         mvc.perform(get("/applications/details.html"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void browserFixturesAreAvailableAsAStaticResource() throws Exception {
+        mvc.perform(get("/mock/preview-fixtures.json"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$['applications/list'].populated.applications[2].status").value("REJECTED"));
+    }
+
+    @Test
+    void organizationPreviewIdentifiesTheSelectedViewAndRole() throws Exception {
+        mvc.perform(get("/api/preview").param("view", "organizations/details")
+                        .param("state", "populated").param("role", "COMPANY_ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.previewView").value("organizations/details"))
+                .andExpect(jsonPath("$.previewState").value("populated"))
+                .andExpect(jsonPath("$.previewRole").value("COMPANY_ADMIN"))
+                .andExpect(jsonPath("$.organization.name").value("Atlas Studio"));
     }
 
     @Test

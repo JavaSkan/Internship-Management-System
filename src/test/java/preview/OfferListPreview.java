@@ -47,7 +47,8 @@ public class OfferListPreview {
         @GetMapping("/api/preview")
         Map<String, Object> list(@RequestParam(name = "q", defaultValue = "") String q,
                     @RequestParam(name = "location", defaultValue = "") String location,
-                    @RequestParam(name = "mode", defaultValue = "") String mode) {
+                    @RequestParam(name = "mode", defaultValue = "") String mode,
+                    @RequestParam(name = "role", defaultValue = "STUDENT") String role) {
             String keyword = q.strip();
             String city = location.strip();
             Map<String, String> fieldErrors = new LinkedHashMap<>();
@@ -70,7 +71,8 @@ public class OfferListPreview {
                         .toList()
                     : List.of();
             return Map.of("offers", offers, "formValues", Map.of("q", keyword, "location", city),
-                    "workModes", WORK_MODES, "fieldErrors", fieldErrors);
+                    "workModes", WORK_MODES, "fieldErrors", fieldErrors,
+                    "previewView", "offers/list", "previewState", "populated", "previewRole", role);
 
         }
 

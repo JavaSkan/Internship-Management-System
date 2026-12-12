@@ -1,4 +1,4 @@
-import { exampleData, pendingAction, recordItem } from "./page.js";
+import { exampleData, pendingAction, recordItem } from "./page.js?v=preview-2";
 
 const data = await exampleData();
 for (const file of data.documents || []) {

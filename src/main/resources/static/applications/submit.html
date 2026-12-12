@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Submit application | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js"></script>
-    <script type="module" src="/js/application.js"></script>
+    <script type="module" src="/js/shell.js?v=preview-2"></script>
+    <script type="module" src="/js/application.js?v=preview-2"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -14,20 +14,42 @@
     <main class="page-shell" id="main-content" data-required-record="offer" data-empty-message="Select an offer before submitting an application.">
         <h1>Submit application</h1>
         <p id="feedback" role="status" hidden></p>
-        <p data-record id="offer-description">Choose an offer and select a saved CV before submitting.</p>
+        <p data-record id="offer-description"></p>
         <div class="actions">
             <a href="/offers/list.html">Browse offers</a>
             <a href="/documents/list.html">Manage documents</a>
         </div>
-        <form data-record class="panel form-grid" method="post" data-pending>
-            <div class="field">
-                <label for="cvId">CV</label>
-                <select id="cvId" name="cvId" required aria-describedby="cvId-error">
-                    <option value="">Select a CV</option>
-                </select>
-                <span id="cvId-error" class="field-error"></span>
-            </div>
-            <fieldset><legend>Supporting documents</legend><div id="documents"></div></fieldset>
+        <form id="application-form" data-record class="panel form-grid" method="post" enctype="multipart/form-data" action="/api/applications">
+            <p>Attach one CV and one cover letter. Use saved documents or upload PDFs up to 5 MB each.</p>
+            <fieldset class="registration-fields">
+                <legend>CV</legend>
+                <div class="field">
+                    <label for="cvId">Saved CV</label>
+                    <select id="cvId" name="cvId" aria-describedby="cvId-error"><option value="">Select a CV</option></select>
+                    <span id="cvId-error" class="field-error"></span>
+                </div>
+                <div class="field"><label for="cvFile">Or upload a CV</label><input id="cvFile" name="cvFile" type="file" accept="application/pdf,.pdf"></div>
+            </fieldset>
+            <fieldset class="registration-fields">
+                <legend>Cover letter</legend>
+                <div class="field">
+                    <label for="coverLetterId">Saved cover letter</label>
+                    <select id="coverLetterId" name="coverLetterId"><option value="">Select a cover letter</option></select>
+                </div>
+                <div class="field">
+                    <label for="coverLetterFile">Or upload a cover letter</label>
+                    <input id="coverLetterFile" name="coverLetterFile" type="file" accept="application/pdf,.pdf">
+                </div>
+            </fieldset>
+            <fieldset class="registration-fields">
+                <legend>Supporting documents (optional)</legend>
+                <div id="documents"></div>
+                <div class="field">
+                    <label for="supportingFiles">Upload supporting PDFs</label>
+                    <input id="supportingFiles" name="supportingFiles" type="file" accept="application/pdf,.pdf" multiple>
+                </div>
+            </fieldset>
+            <div class="field"><label for="motivation">Motivation (optional)</label><textarea id="motivation" name="motivation" rows="4"></textarea></div>
             <div><button type="submit">Submit application</button></div>
         </form>
     </main>

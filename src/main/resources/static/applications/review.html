@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Review application | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js"></script>
-    <script type="module" src="/js/application.js"></script>
+    <script type="module" src="/js/shell.js?v=preview-2"></script>
+    <script type="module" src="/js/application.js?v=preview-2"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -14,8 +14,11 @@
     <main class="page-shell" id="main-content" data-required-record="application" data-empty-message="No application is available for review.">
         <h1>Review application</h1>
         <p id="feedback" role="status" hidden></p>
-        <p data-record id="review-summary">Select an application to review its details.</p>
-        <form data-record class="panel form-grid" method="post" data-pending>
+        <div data-record class="panel">
+            <p id="review-summary"></p>
+            <a id="review-details" href="/applications/details.html">View application and submitted documents</a>
+        </div>
+        <form id="decision-form" data-record class="panel form-grid" method="post">
             <div class="field">
                 <label for="decision">Decision</label>
                 <select id="decision" name="decision" required aria-describedby="decision-error">

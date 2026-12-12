@@ -16,7 +16,6 @@ import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.util.UriComponentsBuilder;
 import Internship.Management.System.HomeController;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -72,7 +71,7 @@ public class F1Preview {
             String path = (String) request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
             Page page = PAGES.stream().filter(p -> p.path().equals(path)).findFirst().orElseThrow();
             UriComponentsBuilder target = UriComponentsBuilder.fromPath("/" + page.view() + ".html");
-            for (String name : List.of("state", "role", "stage", "q", "location", "offerId")) {
+            for (String name : List.of("state", "role", "stage", "q", "location", "offerId", "id")) {
                 if (request.getParameter(name) != null) target.queryParam(name, request.getParameter(name));
             }
             return new RedirectView(target.build().encode().toUriString(), true);
@@ -82,7 +81,8 @@ public class F1Preview {
         Map<String, Object> example(@RequestParam String view, @RequestParam(defaultValue = "empty") String state,
                                     @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "") String location,
                                     @RequestParam(defaultValue = "recruiter") String stage,
-                                    @RequestParam(defaultValue = "STUDENT") String role) {
+                                    @RequestParam(defaultValue = "STUDENT") String role,
+                                    @RequestParam(required = false) Long id) {
             boolean registrationMailFailure = view.equals("accounts/register") && state.equals("mail-failed");
             if (!Set.of("empty", "populated", "error", "load-error").contains(state) && !registrationMailFailure) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown preview state");
@@ -93,7 +93,7 @@ public class F1Preview {
             if (state.equals("load-error")) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Preview data unavailable");
             }
-            Map<String, Object> fixture = PreviewModels.forView(view, state, role);
+            Map<String, Object> fixture = PreviewModels.forView(view, state, role, stage, id);
             switch (view) {
                 case "offers/list" -> {
                     fixture.put("formValues", Map.of("q", q, "location", location));
@@ -103,26 +103,8 @@ public class F1Preview {
                                 && matches(offer.get("location"), location)).toList());
                     }
                 }
-                case "applications/list" -> {
-                    if (stage.equals("university") && fixture.get("applications") instanceof List<?> applications) {
-                        fixture.put("applications", applications.stream().map(Map.class::cast)
-                                .map(this::confirmed).toList());
-                    }
-                }
-                case "applications/review" -> {
-                    if (stage.equals("university") && fixture.get("application") instanceof Map<?, ?> application) {
-                        fixture.put("reviewStage", stage);
-                        fixture.put("application", confirmed(application));
-                    }
-                }
             }
             return fixture;
-        }
-
-        private Map<Object, Object> confirmed(Map<?, ?> application) {
-            Map<Object, Object> confirmed = new LinkedHashMap<>(application);
-            confirmed.put("status", "STUDENT_CONFIRMED");
-            return confirmed;
         }
 
         private static boolean matches(Object field, String query) {

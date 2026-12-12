@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Application details | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js"></script>
-    <script type="module" src="/js/application.js"></script>
+    <script type="module" src="/js/shell.js?v=preview-2"></script>
+    <script type="module" src="/js/application.js?v=preview-2"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -19,8 +19,17 @@
             <dt>Company</dt><dd id="companyName">—</dd>
             <dt>Student</dt><dd id="studentName">—</dd>
             <dt>Status</dt><dd id="status">—</dd>
+            <dt>Motivation</dt><dd id="motivation">—</dd>
             <dt>Decision reason</dt><dd id="decisionReason">—</dd>
+            <dt>Reserved dates</dt><dd id="reserved-dates">—</dd>
         </dl>
+        <section id="student-profile" data-record class="panel" hidden>
+            <h2>Student profile</h2>
+            <dl>
+                <dt>Academic year</dt><dd id="academic-year"></dd>
+                <dt>Specialization</dt><dd id="specialization"></dd>
+            </dl>
+        </section>
         <h2 data-record>Submitted documents</h2>
         <ul data-record class="record-list" id="documents"></ul>
         <div data-record class="actions" id="application-actions"></div>

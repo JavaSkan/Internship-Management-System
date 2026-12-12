@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Create organization | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js"></script>
-    <script type="module" src="/js/organization.js"></script>
+    <script type="module" src="/js/shell.js?v=preview-2"></script>
+    <script type="module" src="/js/organization.js?v=preview-2"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -14,7 +14,7 @@
     <main class="page-shell" id="main-content">
         <h1>Create organization</h1>
         <p id="feedback" role="status" hidden></p>
-        <form class="panel form-grid" method="post" data-pending>
+        <form id="organization-form" class="panel form-grid" method="dialog">
             <div class="field">
                 <label for="name">Organization name</label>
                 <input id="name" name="name" type="text" required aria-describedby="name-error">
@@ -25,8 +25,9 @@
                 <textarea id="description" name="description" rows="4" aria-describedby="description-error"></textarea>
                 <span id="description-error" class="field-error"></span>
             </div>
-            <div><button type="submit">Create organization</button></div>
+            <div><button type="submit" disabled>Create organization</button></div>
         </form>
+        <noscript><p>Enable JavaScript to create a mock organization in this tab.</p></noscript>
         <a href="/organizations/details.html">Back to organization</a>
     </main>
 </body>

@@ -1,4 +1,4 @@
-import { detailsLink, exampleData, pendingAction, recordItem, setText } from "./page.js";
+import { detailsLink, exampleData, pendingAction, recordItem, setText } from "./page.js?v=preview-2";
 
 const data = await exampleData();
 const list = document.getElementById("notifications");

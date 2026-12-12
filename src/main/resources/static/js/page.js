@@ -1,4 +1,5 @@
-import { isPreview, previewPath, previewRole } from "./shell.js";
+import { isPreview, previewPath, previewRole } from "./shell.js?v=preview-2";
+import { browserPreview } from "./mock-preview.js?v=preview-2";
 
 const main = document.getElementById("main-content");
 const isWorkspace = document.body.dataset.layout === "workspace";
@@ -106,7 +107,38 @@ function showRecord(data) {
     }
 }
 
-// Sample records are only served by the F1 test application.
+export async function livePageData(load) {
+    main.setAttribute("aria-busy", "true");
+    pageStatus("Loading…", "loading");
+    try {
+        const data = await load();
+        pageStatus("", "ready");
+        showRecord(data);
+        return data;
+    } catch (error) {
+        pageStatus(error.message || "Could not load this page’s data.", "error", true);
+        return {};
+    } finally {
+        main.removeAttribute("aria-busy");
+    }
+}
+
+async function fetchPreview(query) {
+    if (query.get("state") !== "load-error") {
+        try {
+            const response = await fetch("/api/preview?" + query, { headers: { Accept: "application/json" } });
+            if (response.ok) {
+                const data = await response.json();
+                if (data?.previewView === query.get("view") && data.previewState === query.get("state")
+                        && data.previewRole === query.get("role")) return data;
+            }
+        } catch {
+            // The bundled fixtures also work without a matching test endpoint.
+        }
+    }
+    return browserPreview(query);
+}
+
 export async function exampleData() {
     const query = new URLSearchParams(location.search);
     if (!isPreview) {
@@ -120,9 +152,7 @@ export async function exampleData() {
         pageStatus("Loading…", "loading");
     }
     try {
-        const response = await fetch("/api/preview?" + query, { headers: { Accept: "application/json" } });
-        if (!response.ok) throw new Error("Example unavailable");
-        const data = await response.json();
+        const data = await fetchPreview(query);
         if (isWorkspace) {
             pageStatus("", "ready");
             showRecord(data);
@@ -139,7 +169,7 @@ export async function exampleData() {
         return data;
     } catch {
         if (isWorkspace) pageStatus("Could not load this page’s data.", "error", true);
-        else feedback("Sample data is available in the test frontend.");
+        else feedback("Could not load the mock preview.");
         return {};
     } finally {
         if (isWorkspace) main.removeAttribute("aria-busy");

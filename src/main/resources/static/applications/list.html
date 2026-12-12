@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Applications | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js"></script>
-    <script type="module" src="/js/application.js"></script>
+    <script type="module" src="/js/shell.js?v=preview-2"></script>
+    <script type="module" src="/js/application.js?v=preview-2"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -15,7 +15,10 @@
         <h1 id="applications-heading">Applications</h1>
         <p id="feedback" role="status" hidden></p>
         <p id="empty">No applications yet. Submitted applications will appear here.</p>
-        <a id="browse-offers" href="/offers/list.html">Browse offers</a>
+        <div class="actions">
+            <a id="browse-offers" href="/offers/list.html">Browse offers</a>
+            <a id="application-filter" href="/applications/list.html?acceptedOnly=true" hidden>View accepted applications</a>
+        </div>
         <table class="record-table" role="table" aria-labelledby="applications-heading" data-results hidden>
             <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Internship</th><th scope="col" role="columnheader" id="application-party">Company</th><th scope="col" role="columnheader">Status</th></tr></thead>
             <tbody id="applications" role="rowgroup"></tbody>
