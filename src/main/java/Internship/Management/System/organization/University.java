@@ -11,7 +11,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 @Entity
-public class University {
+public class University implements Organization {
     @Id
     private Long universityId;
 

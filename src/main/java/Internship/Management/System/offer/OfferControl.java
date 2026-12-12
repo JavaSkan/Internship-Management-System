@@ -173,7 +173,7 @@ public class OfferControl implements IOfferManagement {
             throw new IllegalArgumentException("A target recruiter is required.");
         }
 
-        var target = recruiterWithCompany(users.findById(targetRecruiterId).filter(OfferControl::activeAndVerified))
+        var target = recruiterWithCompany(users.findById(targetRecruiterId).filter(User::isActive))
                 .filter(recruiter -> companyId.equals(recruiter.getCompany().getCompanyId()))
                 .orElseThrow(() -> new IllegalArgumentException("The target must be an active, verified recruiter in your company."));
         var selected = offers.findAllForUpdate(offerIds);
@@ -346,11 +346,7 @@ public class OfferControl implements IOfferManagement {
             return Optional.empty();
         }
 
-        return users.findById(userId).filter(OfferControl::activeAndVerified);
-    }
-
-    private static boolean activeAndVerified(User user) {
-        return user.isActive() && Boolean.TRUE.equals(user.getEmailVerified());
+        return users.findById(userId).filter(User::isActive);
     }
 
     private static void validateDetails(OfferDetails details) {

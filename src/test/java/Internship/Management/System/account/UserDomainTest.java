@@ -79,11 +79,25 @@ class UserDomainTest {
         assertNull(universityAdmin.getSuccessionStatus());
         assertThrows(NullPointerException.class, () -> new CompanyRecruiter(PROFILE, HASH, true, null));
     }
-    @Test void missingRelationshipMappingsCannotSilentlyLoseMembership() {
-        assertThrows(UnsupportedOperationException.class, () -> new Student(PROFILE, HASH, true,
-                new AcademicInformation("S01", "2026", "CS"), new University()).requirePersistenceMappings());
-        assertThrows(UnsupportedOperationException.class, () -> new CompanyRecruiter(PROFILE, HASH, true, new Company()).requirePersistenceMappings());
-        assertThrows(UnsupportedOperationException.class, () -> new CompanyAdmin(PROFILE, HASH, true, new Company()).requirePersistenceMappings());
+    @Test void companyKeepsTheAdministratorContextInSyncWithItsOwningLink() {
+        var company = new Company();
+        var incumbent = admin(true);
+        var successor = admin(true);
+        company.assignAdministrator(incumbent);
+        assertSame(company, incumbent.getCompany());
+        assertTrue(company.isAdmin(incumbent.getUserId()));
+        assertDoesNotThrow(incumbent::requirePersistenceMappings);
+        assertThrows(IllegalArgumentException.class, () -> new Company().assignAdministrator(incumbent));
+        assertThrows(IllegalStateException.class, () -> incumbent.synchronizeCompanyAssignment(null));
+
+        company.assignAdministrator(successor);
+        assertNull(incumbent.getCompany());
+        assertSame(company, successor.getAccountContext().organization());
+        assertTrue(company.isAdmin(successor.getUserId()));
+    }
+
+    @Test void missingOwningLinksCannotSilentlyLoseAdministratorContext() {
+        assertThrows(IllegalStateException.class, () -> new CompanyAdmin(PROFILE, HASH, true, new Company()).requirePersistenceMappings());
         assertThrows(UnsupportedOperationException.class, () -> new UniversityAdmin(PROFILE, HASH, true, new University()).requirePersistenceMappings());
         assertDoesNotThrow(admin(true)::requirePersistenceMappings);
     }

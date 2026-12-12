@@ -5,6 +5,8 @@ import Internship.Management.System.document.Document;
 import Internship.Management.System.internship.Internship;
 import Internship.Management.System.offer.InternshipOffer;
 import Internship.Management.System.organization.*;
+import Internship.Management.System.notification.INotificationManagement;
+import Internship.Management.System.notification.INotificationManagement.OfferEvent;
 import jakarta.persistence.*;
 import java.util.List;
 import Internship.Management.System.document.DocumentType;
@@ -24,9 +26,11 @@ public class Student extends User implements OfferObserver {
     @Column(nullable = false)
     private String specialization;
 
-    // UML: exactly one university, 0..* profile files/applications/followed companies,
-    // and 0..1 current CV. External owners must supply entities before ORM mapping.
-    @Transient private University university;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "university_id", nullable = false)
+    private University university;
+
+    // Other modules own document, application and follow data.
     @Transient private List<Document> profileDocuments = new ArrayList<>();
     @Transient private Document currentCV;
     @Transient private List<Application> applications = new ArrayList<>();
@@ -45,9 +49,6 @@ public class Student extends User implements OfferObserver {
     public String getSpecialization() { return specialization; }
     public University getUniversity() { return university; }
     @Override protected Organization organizationContext() { return university; }
-    @Override protected void requirePersistenceMappings() {
-        throw unavailable("M3 university entity mapping required to persist Student membership");
-    }
     public void updateAcademicInformation(AcademicInformation data) {
         Objects.requireNonNull(data, "Academic information is required");
         String number = requireText(data.studentNumber(), "Student number");
@@ -73,5 +74,8 @@ public class Student extends User implements OfferObserver {
     public void follow(Company company) { throw unavailable("M5 company following"); }
     public void unfollow(Company company) { throw unavailable("M5 company unfollowing"); }
     public Document viewDocument(Long documentId) { throw unavailable("M3 authorized document access"); }
-    @Override public void onOfferPublished(InternshipOffer offer) { throw unavailable("M5 OFFER_PUBLISHED notification callback"); }
+    @Override
+    public void onOfferPublished(InternshipOffer offer, INotificationManagement notifications) {
+        notifications.notifyUser(getUserId(), OfferEvent.OFFER_PUBLISHED, List.of(offer.getOfferId()));
+    }
 }

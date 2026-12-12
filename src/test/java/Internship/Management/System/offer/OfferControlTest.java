@@ -1,7 +1,6 @@
 package Internship.Management.System.offer;
 
 import Internship.Management.System.account.AccountStatus;
-import Internship.Management.System.account.CompanyAdmin;
 import Internship.Management.System.account.CompanyRecruiter;
 import Internship.Management.System.account.Student;
 import Internship.Management.System.account.User;
@@ -33,10 +32,13 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import static Internship.Management.System.offer.OfferTestAccounts.activeAdmin;
+import static Internship.Management.System.offer.OfferTestAccounts.recruiter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -157,16 +159,15 @@ class OfferControlTest {
 
     @Test
     void rejectsRecruiterWithoutVerifiedEmail() {
-        var recruiter = activeRecruiter();
-        recruiter.setEmailVerified(false);
-
-        rejectPublication(authenticatedAs(recruiter));
+        rejectPublication(authenticatedAs(recruiter(company(), false)));
     }
 
     @Test
     void rejectsRecruiterWithoutACompany() {
-        var recruiter = activeRecruiter();
-        recruiter.setCompany(null);
+        // A company-less account is invalid in the domain and must also fail the service check.
+        var recruiter = mock(CompanyRecruiter.class);
+        when(recruiter.getUserId()).thenReturn(UUID.randomUUID());
+        when(recruiter.isActive()).thenReturn(true);
 
         rejectPublication(authenticatedAs(recruiter));
     }
@@ -555,14 +556,6 @@ class OfferControlTest {
         return authenticatedAs(admin);
     }
 
-    private static CompanyAdmin activeAdmin() {
-        var admin = new CompanyAdmin();
-        admin.setUserId(UUID.randomUUID());
-        admin.setAccountStatus(AccountStatus.ACTIVE);
-        admin.setEmailVerified(true);
-        return admin;
-    }
-
     private static InternshipOffer numberedOffer(Long id, CompanyRecruiter recruiter) {
         var offer = publishedOffer(recruiter);
         ReflectionTestUtils.setField(offer, "offerId", id);
@@ -602,22 +595,17 @@ class OfferControlTest {
     }
 
     private static Student activeStudent() {
-        var student = new Student();
-        student.setUserId(UUID.randomUUID());
-        student.setAccountStatus(AccountStatus.ACTIVE);
-        student.setEmailVerified(true);
-        return student;
+        return OfferTestAccounts.activeStudent(new University());
     }
 
     private static CompanyRecruiter activeRecruiter() {
+        return recruiter(company(), true);
+    }
+
+    private static Company company() {
         var company = new Company();
         company.setCompanyId(7L);
-        var recruiter = new CompanyRecruiter();
-        recruiter.setUserId(UUID.randomUUID());
-        recruiter.setAccountStatus(AccountStatus.ACTIVE);
-        recruiter.setEmailVerified(true);
-        recruiter.setCompany(company);
-        return recruiter;
+        return company;
     }
 
     private static OfferDetails validDetails() {

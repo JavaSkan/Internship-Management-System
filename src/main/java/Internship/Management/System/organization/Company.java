@@ -14,9 +14,10 @@ import jakarta.persistence.OneToOne;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.UUID;
 
 @Entity
-public class Company {
+public class Company implements Organization {
     @Id
     private Long companyId;
 
@@ -41,7 +42,25 @@ public class Company {
     }
 
     public void assignAdministrator(CompanyAdmin admin) {
+        if (admin != null) {
+            Company assignedCompany = admin.getCompany();
+            if (assignedCompany != null && assignedCompany != this
+                    && (companyId == null || !companyId.equals(assignedCompany.getCompanyId()))) {
+                throw new IllegalArgumentException("The administrator already belongs to another company");
+            }
+        }
+        var previous = currentAdministrator;
         currentAdministrator = admin;
+        if (previous != null && !isAdmin(previous.getUserId())) {
+            previous.synchronizeCompanyAssignment(null);
+        }
+        if (admin != null) {
+            admin.synchronizeCompanyAssignment(this);
+        }
+    }
+
+    public boolean isAdmin(UUID userId) {
+        return currentAdministrator != null && currentAdministrator.getUserId().equals(userId);
     }
 
     public void addFollower(Student student) {

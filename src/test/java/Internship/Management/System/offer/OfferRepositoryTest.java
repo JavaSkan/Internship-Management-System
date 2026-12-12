@@ -3,6 +3,7 @@ package Internship.Management.System.offer;
 import Internship.Management.System.account.AccountStatus;
 import Internship.Management.System.account.CompanyAdmin;
 import Internship.Management.System.account.CompanyRecruiter;
+import Internship.Management.System.account.UserRepository;
 import Internship.Management.System.account.Student;
 import Internship.Management.System.account.User;
 import Internship.Management.System.application.Application;
@@ -32,6 +33,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+import static Internship.Management.System.offer.OfferTestAccounts.activeAdmin;
+import static Internship.Management.System.offer.OfferTestAccounts.activeStudent;
+import static Internship.Management.System.offer.OfferTestAccounts.recruiter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
@@ -54,6 +58,9 @@ class OfferRepositoryTest {
 
     @Autowired
     private OfferRepository repository;
+
+    @Autowired
+    private UserRepository users;
 
     @Autowired
     private EntityManager entityManager;
@@ -79,7 +86,8 @@ class OfferRepositoryTest {
 
     @Test
     void savesAndReloadsOfferWithGeneratedIdAndStringEnums() {
-        var offer = publishedOffer(persistCompany(1L), persistRecruiter());
+        var company = persistCompany(1L);
+        var offer = publishedOffer(company, persistActiveRecruiter(company));
         assertThat(offer.getOfferId()).isNull();
 
         Long offerId = repository.saveAndFlush(offer).getOfferId();
@@ -101,7 +109,7 @@ class OfferRepositoryTest {
     @Test
     void findsOffersByStatus() {
         var company = persistCompany(1L);
-        var recruiter = persistRecruiter();
+        var recruiter = persistActiveRecruiter(company);
         var open = repository.save(publishedOffer(company, recruiter));
         var closed = publishedOffer(company, recruiter);
         closed.close();
@@ -118,19 +126,22 @@ class OfferRepositoryTest {
     void findsOffersByCurrentAssigneeAndCompany() {
         var company = persistCompany(1L);
         var otherCompany = persistCompany(2L);
-        var author = persistRecruiter();
-        var assignee = persistRecruiter();
+        var author = persistActiveRecruiter(company);
+        var assignee = persistActiveRecruiter(company);
+        var otherRecruiter = persistActiveRecruiter(otherCompany);
 
         var reassigned = publishedOffer(company, author);
         reassigned.reassignTo(assignee);
         repository.save(reassigned);
         var stillAssignedToAuthor = repository.save(publishedOffer(company, author));
-        var anotherCompanyOffer = repository.saveAndFlush(publishedOffer(otherCompany, assignee));
+        var anotherCompanyOffer = repository.saveAndFlush(publishedOffer(otherCompany, otherRecruiter));
         entityManager.clear();
 
         assertThat(repository.findByAssignedRecruiter_UserId(assignee.getUserId()))
                 .extracting(InternshipOffer::getOfferId)
-                .containsExactlyInAnyOrder(reassigned.getOfferId(), anotherCompanyOffer.getOfferId());
+                .containsExactly(reassigned.getOfferId());
+        assertThat(repository.findByAssignedRecruiter_UserId(otherRecruiter.getUserId()))
+                .extracting(InternshipOffer::getOfferId).containsExactly(anotherCompanyOffer.getOfferId());
         assertThat(repository.findByAssignedRecruiter_UserId(author.getUserId()))
                 .extracting(InternshipOffer::getOfferId).containsExactly(stillAssignedToAuthor.getOfferId());
         assertThat(repository.findByCompany_CompanyId(company.getCompanyId()))
@@ -144,7 +155,7 @@ class OfferRepositoryTest {
     @Test
     void discoversOnlyOpenOffersLinkedToCompanies() {
         var company = persistCompany(1L);
-        var recruiter = persistRecruiter();
+        var recruiter = persistActiveRecruiter(company);
         var open = repository.save(publishedOffer(company, recruiter));
 
         var closed = publishedOffer(company, recruiter);
@@ -170,7 +181,7 @@ class OfferRepositoryTest {
     @Test
     void detachingHistoricalReferencesPreservesApplicationsAndReposts() {
         var company = persistCompany(1L);
-        var recruiter = persistRecruiter();
+        var recruiter = persistActiveRecruiter(company);
         var offer = repository.saveAndFlush(publishedOffer(company, recruiter));
         var application = new Application();
         application.setApplicationId(1L);
@@ -200,7 +211,7 @@ class OfferRepositoryTest {
     @Test
     void deletingAnUnreferencedOfferPreservesItsCompanyAndRecruiter() {
         var company = persistCompany(1L);
-        var recruiter = persistRecruiter();
+        var recruiter = persistActiveRecruiter(company);
         Long offerId = repository.saveAndFlush(publishedOffer(company, recruiter)).getOfferId();
 
         repository.deleteById(offerId);
@@ -215,7 +226,7 @@ class OfferRepositoryTest {
     @Test
     void combinesKeywordTypeAndLocationAndExcludesUnavailableOffers() {
         var company = persistCompany(1L);
-        var recruiter = persistRecruiter();
+        var recruiter = persistActiveRecruiter(company);
 
         var match = publishedOffer(company, recruiter);
         match.setDescription("Build the platform");
@@ -261,7 +272,7 @@ class OfferRepositoryTest {
     @Test
     void findsLiteralKeywordInRequirementsWithoutOptionalFilters() {
         var company = persistCompany(1L);
-        var recruiter = persistRecruiter();
+        var recruiter = persistActiveRecruiter(company);
         var literal = publishedOffer(company, recruiter);
         literal.setRequirements("Experience with A_B and 100% coverage");
         repository.save(literal);
@@ -348,20 +359,52 @@ class OfferRepositoryTest {
     }
 
     @Test
+    void reloadsMembershipAndLimitsReassignmentOptionsToEligibleCompanyRecruiters() {
+        var admin = activeAdmin();
+        entityManager.persist(admin);
+        var company = persistCompany(1L);
+        company.assignAdministrator(admin);
+        var otherCompany = persistCompany(2L);
+        var eligible = persistActiveRecruiter(company);
+        persistActiveRecruiter(otherCompany);
+        var pending = recruiter(company, true);
+        pending.setAccountStatus(AccountStatus.PENDING);
+        entityManager.persist(pending);
+        var rejected = recruiter(company, true);
+        rejected.setAccountStatus(AccountStatus.REJECTED);
+        entityManager.persist(rejected);
+        entityManager.persist(recruiter(company, false));
+
+        var university = new University();
+        university.setUniversityId(1L);
+        entityManager.persist(university);
+        var student = activeStudent(university);
+        entityManager.persist(student);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(entityManager.find(CompanyRecruiter.class, eligible.getUserId()).getCompany().getCompanyId())
+                .isEqualTo(company.getCompanyId());
+        assertThat(entityManager.find(Student.class, student.getUserId()).getUniversity().getUniversityId())
+                .isEqualTo(university.getUniversityId());
+        assertThat(entityManager.find(CompanyAdmin.class, admin.getUserId()).getCompany().getCompanyId())
+                .isEqualTo(company.getCompanyId());
+        assertThat(users.findEligibleRecruiters(company.getCompanyId())).extracting(User::getUserId)
+                .containsExactly(eligible.getUserId());
+        assertThat(control.getReassignmentOptions(admin.getUserId()::toString).recruiterIds())
+                .containsExactly(eligible.getUserId());
+    }
+
+    @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void batchAssignmentsAndNotificationsRespectTheDatabaseCommitBoundary() {
         var transaction = new TransactionTemplate(transactionManager);
         var company = new Company();
         company.setCompanyId(901L);
-        var admin = new CompanyAdmin();
-        activate(admin);
+        var admin = activeAdmin();
         company.assignAdministrator(admin);
-        var original = new CompanyRecruiter();
-        activate(original);
-        original.setCompany(company);
-        var target = new CompanyRecruiter();
-        activate(target);
-        target.setCompany(company);
+        var original = recruiter(company, true);
+        var target = recruiter(company, true);
         var ids = transaction.execute(status -> {
             entityManager.persist(admin);
             entityManager.persist(company);
@@ -408,14 +451,13 @@ class OfferRepositoryTest {
         var transaction = new TransactionTemplate(transactionManager);
         var company = new Company();
         company.setCompanyId(902L);
-        var recruiter = new CompanyRecruiter();
-        activate(recruiter);
-        recruiter.setCompany(company);
-        var follower = new Student();
-        activate(follower);
-        var formerFollower = new Student();
-        activate(formerFollower);
+        var recruiter = recruiter(company, true);
+        var university = new University();
+        university.setUniversityId(902L);
+        var follower = activeStudent(university);
+        var formerFollower = activeStudent(university);
         transaction.executeWithoutResult(status -> {
+            entityManager.persist(university);
             entityManager.persist(follower);
             entityManager.persist(formerFollower);
             company.addFollower(follower);
@@ -446,6 +488,7 @@ class OfferRepositoryTest {
                 entityManager.remove(entityManager.find(Company.class, company.getCompanyId()));
                 entityManager.remove(entityManager.find(Student.class, follower.getUserId()));
                 entityManager.remove(entityManager.find(Student.class, formerFollower.getUserId()));
+                entityManager.remove(entityManager.find(University.class, university.getUniversityId()));
             });
         }
     }
@@ -460,17 +503,9 @@ class OfferRepositoryTest {
     }
 
     private CompanyRecruiter persistActiveRecruiter(Company company) {
-        var recruiter = new CompanyRecruiter();
-        activate(recruiter);
-        recruiter.setCompany(company);
-        entityManager.persist(recruiter);
-        return recruiter;
-    }
-
-    private static void activate(User user) {
-        user.setUserId(UUID.randomUUID());
-        user.setAccountStatus(AccountStatus.ACTIVE);
-        user.setEmailVerified(true);
+        var member = recruiter(company, true);
+        entityManager.persist(member);
+        return member;
     }
 
     private Company persistCompany(Long companyId) {
@@ -478,13 +513,6 @@ class OfferRepositoryTest {
         company.setCompanyId(companyId);
         entityManager.persist(company);
         return company;
-    }
-
-    private CompanyRecruiter persistRecruiter() {
-        var recruiter = new CompanyRecruiter();
-        recruiter.setUserId(UUID.randomUUID());
-        entityManager.persist(recruiter);
-        return recruiter;
     }
 
     private InternshipOffer publishedOffer(Company company, CompanyRecruiter recruiter) {

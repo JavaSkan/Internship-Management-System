@@ -13,8 +13,11 @@ import java.util.Objects;
 @Entity
 @Table(name = "company_recruiters")
 public class CompanyRecruiter extends User {
-    // Exactly one company; 0..* assigned offers. M3/M4 entity mappings are pending.
-    @Transient private Company company;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "company_id", nullable = false)
+    private Company company;
+
+    // Offer assignments are stored by InternshipOffer.assignedRecruiter.
     @Transient private List<InternshipOffer> assignedOffers = new ArrayList<>();
 
     protected CompanyRecruiter() { }
@@ -25,9 +28,6 @@ public class CompanyRecruiter extends User {
     @Override public UserType getUserType() { return UserType.COMPANY_RECRUITER; }
     public Company getCompany() { return company; }
     @Override protected Organization organizationContext() { return company; }
-    @Override protected void requirePersistenceMappings() {
-        throw unavailable("M3 company entity mapping required to persist recruiter membership");
-    }
     public InternshipOffer createOffer() { throw unavailable("M4 offer publication"); }
     public void editOffer(InternshipOffer offer) { throw unavailable("M4 offer editing"); }
     public void closeOffer(InternshipOffer offer) { throw unavailable("M4 offer closure"); }
