@@ -316,6 +316,13 @@ The final Maven regression compiled and passed all 113 tests, including 10 login
 - getPendingRequests returns applicant UUID and names. getUserDetails treats the selected User as a UUID reference and returns ProfileData from a fresh, eligible applicant query. Both reads check the applicant's concrete role, pending status, verified email and actual organization association. Request selection is stateless. The no-argument validation helper checks administrator scope and the selected-user overload also checks eligibility. Approval and rejection remain outside this batch.
 - End-to-end review needs M3's real IOrganizationManagement bean and mapped organization, incumbent and member associations. The control denies review when ownership or membership cannot be established.
 
+## SD05 Batch 3 / institutional decisions
+
+- submitDecision accepts ACCEPT or REJECT. It verifies current administrator ownership and applicant eligibility, locks the applicant's shared User row, refreshes the applicant, and rechecks the request. The administrator role methods require a verified, pending member of the same organization. They apply ACTIVE or REJECTED through User.setAccountStatus. The SD02 record remains available for history, while the pending query excludes the decided applicant.
+- The decision transaction calls M5's notifyUser(applicant, "VERIFICATION_DECIDED", accountStatus). M5 must persist the notification in the same transaction. A missing adapter or failed notification aborts the decision. The shared User row lock serializes competing decisions for the same account. Coordinate organization membership and incumbent changes with SD06 when that workflow is implemented.
+- Before authorizing a request, SD03 compares the session's login-time status with the persisted status. A changed status invalidates that HTTP session and redirects to login, where the existing access policy runs again. This also covers sessions established concurrently with the decision. The status check adds one scalar database read to authenticated requests.
+- Production integration still requires M3's persisted membership and incumbent associations and M5's transaction-participating notification adapter. Verify the locking and rollback behavior on an isolated PostgreSQL schema before shared deployment.
+
 ## Source references
 
 All supplied from the [project Drive folder](https://drive.google.com/drive/folders/1pE20v5qYJOkaHJVAxrQJ4T5K95rM9sm5); retrieved 2026-12-11. Use diagram page IDs/names to locate rules.

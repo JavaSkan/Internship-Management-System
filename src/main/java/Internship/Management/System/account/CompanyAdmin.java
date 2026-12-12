@@ -31,8 +31,8 @@ public class CompanyAdmin extends Administrator {
     @Override protected Company createOrganization(OrganizationPageData data) {
         throw unavailable("M3 Company product creation, administrator assignment and persistence");
     }
-    public void verifyRecruiter(CompanyRecruiter recruiter) { throw unavailable("M1 institutional verification with M3 membership checks"); }
-    public void rejectRecruiter(CompanyRecruiter recruiter) { throw unavailable("M1 institutional rejection with M3 membership checks"); }
+    public void verifyRecruiter(CompanyRecruiter recruiter) { decidePendingMember(recruiter, AccountStatus.ACTIVE); }
+    public void rejectRecruiter(CompanyRecruiter recruiter) { decidePendingMember(recruiter, AccountStatus.REJECTED); }
     public List<CompanyRecruiter> viewRecruiters() { throw unavailable("M3 company membership retrieval"); }
     public void deleteRecruiterAccount(CompanyRecruiter recruiter) { throw unavailable("M1 authorized account cleanup"); }
     public void reassignOffers(List<InternshipOffer> offers, CompanyRecruiter targetHR) { throw unavailable("M4 atomic offer reassignment"); }

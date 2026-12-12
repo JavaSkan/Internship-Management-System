@@ -52,6 +52,20 @@ public class AccountRegistry {
         return users.findById(userId);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<User> findByIdForDecision(UUID userId) {
+        if (users.lockAccountForDecision(userId).isEmpty()) return Optional.empty();
+        User user = entities.find(User.class, userId);
+        // Refresh even if the user was previously loaded in this persistence context.
+        entities.refresh(user);
+        return Optional.of(user);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<AccountStatus> findAccountStatus(UUID userId) {
+        return users.findAccountStatus(userId);
+    }
+
     @Transactional(readOnly = true)
     public List<User> findPendingMembers(Organization organization) {
         UserType memberType;

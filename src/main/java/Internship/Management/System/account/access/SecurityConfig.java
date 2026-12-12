@@ -1,6 +1,7 @@
 package Internship.Management.System.account.access;
 
 import jakarta.servlet.DispatcherType;
+import Internship.Management.System.account.AccountRegistry;
 import Internship.Management.System.account.UserType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,6 +11,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
@@ -50,9 +52,10 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, HttpSessionSecurityContextRepository contexts,
-                                            HttpSessionCsrfTokenRepository csrfTokens) throws Exception {
+                                            HttpSessionCsrfTokenRepository csrfTokens, AccountRegistry accounts) throws Exception {
         return http
                 .securityContext(config -> config.securityContextRepository(contexts))
+                .addFilterBefore(new AccountStatusSessionFilter(accounts), AuthorizationFilter.class)
                 .csrf(config -> config.csrfTokenRepository(csrfTokens))
                 .requestCache(config -> config.disable())
                 .authorizeHttpRequests(routes -> routes

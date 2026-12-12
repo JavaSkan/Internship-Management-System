@@ -48,8 +48,14 @@ public class UniversityAdmin extends Administrator {
     public void approveApplication(Application application) { throw unavailable("M2 university approval"); }
     public void rejectApplication(Application application, String reason) { throw unavailable("M2 university rejection"); }
     public List<Internship> viewApprovedInternships() { throw unavailable("M5 university internship retrieval"); }
-    public void verifyStudent(Student student) { throw unavailable("M1 institutional verification with M3 membership checks"); }
-    public void rejectStudent(Student student) { throw unavailable("M1 institutional rejection with M3 membership checks"); }
+    public void verifyStudent(Student student) { decidePendingStudent(student, AccountStatus.ACTIVE); }
+    public void rejectStudent(Student student) { decidePendingStudent(student, AccountStatus.REJECTED); }
+    private void decidePendingStudent(Student student, AccountStatus status) {
+        if (successionStatus == SuccessionStatus.PENDING || successionStatus == SuccessionStatus.REJECTED) {
+            throw new IllegalStateException("A university succession candidate cannot decide institutional verification");
+        }
+        decidePendingMember(student, status);
+    }
     public void repostOffer(InternshipOffer offer) { throw unavailable("M5 university reposting"); }
     public void removeRepost(InternshipOffer offer) { throw unavailable("M5 repost removal"); }
     public void deleteStudentAccount(Student student) { throw unavailable("M1 authorized student cleanup"); }

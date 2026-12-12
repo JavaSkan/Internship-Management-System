@@ -64,7 +64,7 @@ public class LoginControl {
                 || request.getResponse() == null || request.getResponse().isCommitted()) {
             throw new IllegalStateException("Login requires an active HTTP request and response");
         }
-        var session = new Session(UUID.randomUUID(), account.userId(), access);
+        var session = new Session(UUID.randomUUID(), account.userId(), access, account.accountContext().accountStatus());
         var authorities = new java.util.ArrayList<>(List.of(
                 new SimpleGrantedAuthority("ROLE_" + account.accountContext().userType().name()),
                 new SimpleGrantedAuthority(access.name())));
