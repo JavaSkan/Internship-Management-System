@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface UserRepository extends JpaRepository<User, UUID> {
@@ -18,4 +19,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     List<CompanyRecruiter> findEligibleRecruiters(@Param("companyId") Long companyId);
 
     boolean existsByEmailIgnoreCase(String email);
+    Optional<User> findByEmailIgnoreCase(String email);
+
+    @Query(value = "select user_id from ims_users where user_id = :id for update", nativeQuery = true)
+    Optional<UUID> lockUser(@Param("id") UUID id);
 }

@@ -1,5 +1,7 @@
 package Internship.Management.System.application;
 
+import Internship.Management.System.internship.Internship;
+import Internship.Management.System.internship.InternshipRepository;
 import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.junit.jupiter.api.Test;
@@ -15,10 +17,12 @@ class ApplicationRepositoryTest {
                 .applySetting("hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect")
                 .applySetting("hibernate.hbm2ddl.auto", "none")
                 .build();
-        try (var factory = new MetadataSources(registry).addAnnotatedClass(Application.class)
+        try (var factory = new MetadataSources(registry).addAnnotatedClass(Application.class).addAnnotatedClass(Internship.class)
                 .buildMetadata().buildSessionFactory();
              var entityManager = factory.createEntityManager()) {
-            assertDoesNotThrow(() -> new JpaRepositoryFactory(entityManager).getRepository(ApplicationRepository.class));
+            var repositories = new JpaRepositoryFactory(entityManager);
+            assertDoesNotThrow(() -> repositories.getRepository(ApplicationRepository.class));
+            assertDoesNotThrow(() -> repositories.getRepository(InternshipRepository.class));
         } finally {
             StandardServiceRegistryBuilder.destroy(registry);
         }

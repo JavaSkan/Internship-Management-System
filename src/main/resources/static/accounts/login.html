@@ -6,7 +6,7 @@
     <title>Sign in | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
     <script type="module" src="/js/shell.js?v=preview-2"></script>
-    <script type="module" src="/js/login.js?v=preview-2"></script>
+    <script type="module" src="/js/login.js?v=access-1"></script>
 </head>
 <body data-layout="public">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -14,7 +14,7 @@
     <main class="page-shell auth-page" id="main-content">
         <h1>Sign in</h1>
         <p id="feedback" role="status" hidden></p>
-        <form class="panel form-grid" method="post" data-pending>
+        <form id="login-form" class="panel form-grid" method="dialog">
             <div class="field">
                 <label for="username">Email address</label>
                 <input id="username" name="username" type="email" autocomplete="username" required aria-describedby="username-error">
@@ -25,7 +25,7 @@
                 <input id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="password-error">
                 <span id="password-error" class="field-error"></span>
             </div>
-            <div><button type="submit">Sign in</button></div>
+            <div><button type="submit" disabled>Sign in</button></div>
         </form>
         <p>New to IMS? <a href="/accounts/register.html">Create an account</a></p>
     </main>

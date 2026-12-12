@@ -1,5 +1,6 @@
 import { exampleData, feedback, fillForm, pendingAction, recordItem, setText } from "./page.js?v=preview-2";
 import { isPreview, previewPath, previewRole } from "./shell.js?v=preview-2";
+import { requestJson } from "./api.js?v=1";
 
 const data = await exampleData();
 fillForm(data.formValues);
@@ -7,6 +8,12 @@ fillForm(data.formValues);
 const draftKey = "ims-preview-organization:" + previewRole;
 const view = document.querySelector('[data-required-record="organization"]');
 const form = document.getElementById("organization-form");
+const manageReposts = document.getElementById("manage-reposts");
+if (manageReposts && !isPreview) {
+    requestJson("/universities/own/reposts")
+        .then(() => { manageReposts.hidden = false; })
+        .catch(() => { /* The action is available only to the signed-in university administrator. */ });
+}
 
 function showOrganization(organization) {
     view.dataset.hasRecord = "true";

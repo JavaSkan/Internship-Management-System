@@ -71,7 +71,9 @@ public final class ApplicationPorts {
         void createFromApproval(ApprovedApplication application);
     }
 
-    public enum Event { ACCEPTED, REJECTED, STUDENT_CONFIRMED, APPROVED, UNIVERSITY_REJECTED, APPLICATION_WITHDRAWN }
+    public enum Event {
+        ACCEPTED, REJECTED, STUDENT_CONFIRMED, APPROVED, UNIVERSITY_REJECTED, APPLICATION_WITHDRAWN, INTERNSHIP_CANCELLED
+    }
 
     public interface Notifications {
         /** Persist or enqueue in the caller's transaction. External delivery follows commit. */

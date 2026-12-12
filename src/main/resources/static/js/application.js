@@ -1,6 +1,7 @@
 import { addOption, detailsLink, exampleData, feedback, fillForm, livePageData, pendingAction, recordItem,
     setText, statusLabel } from "./page.js?v=preview-2";
 import { isPreview, previewPath, previewRole } from "./shell.js?v=preview-2";
+import { requestJson } from "./api.js?v=1";
 
 const base = "/api/applications";
 const params = new URLSearchParams(location.search);
@@ -11,26 +12,11 @@ const form = document.getElementById("application-form");
 const decisionForm = document.getElementById("decision-form");
 const detailUrl = id ? base + "/" + encodeURIComponent(id) : null;
 
-async function request(url, { method = "GET", body } = {}) {
-    const headers = { Accept: "application/json" };
-    if (body && !(body instanceof FormData)) {
-        headers["Content-Type"] = "application/json";
-        body = JSON.stringify(body);
-    }
-    if (method === "POST") {
-        const csrf = document.cookie.split("; ").find(cookie => cookie.startsWith("XSRF-TOKEN="));
-        if (csrf) headers["X-XSRF-TOKEN"] = decodeURIComponent(csrf.slice("XSRF-TOKEN=".length));
-    }
-    const response = await fetch(url, { method, body, headers });
-    if (response.status === 204) return null;
-    const payload = await response.json().catch(() => null);
-    if (!response.ok || !payload) {
-        const fallback = response.status === 401 ? "Sign in to access applications."
-            : response.status === 413 ? "The upload exceeds the server size limit."
-            : "The application request could not be completed.";
-        throw new Error(payload?.detail || fallback);
-    }
-    return payload;
+function request(url, options) {
+    return requestJson(url, options, {
+        signIn: "Sign in to access applications.",
+        failure: "The application request could not be completed."
+    });
 }
 
 const data = isPreview ? await exampleData() : await livePageData(() => {

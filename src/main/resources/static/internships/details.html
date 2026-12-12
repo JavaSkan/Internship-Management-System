@@ -6,7 +6,7 @@
     <title>Internship details | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
     <script type="module" src="/js/shell.js?v=preview-2"></script>
-    <script type="module" src="/js/internship.js?v=preview-2"></script>
+    <script type="module" src="/js/internship.js?v=live-1"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -22,6 +22,15 @@
             <dt>End date</dt><dd id="endDate">—</dd>
             <dt>Status</dt><dd id="status">—</dd>
         </dl>
+        <p id="cancellation-reason" data-record hidden></p>
+        <form id="internship-cancellation" class="panel form-grid" method="dialog" data-record hidden>
+            <h2>Cancel internship or remove intern</h2>
+            <div class="field">
+                <label for="reason">Cancellation reason</label>
+                <textarea id="reason" name="reason" rows="4" required></textarea>
+            </div>
+            <div><button type="submit">Cancel internship</button></div>
+        </form>
         <a data-record id="application-link" hidden href="/applications/details.html">View approved application</a>
         <a href="/internships/list.html">All internships</a>
     </main>

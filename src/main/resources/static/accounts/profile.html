@@ -6,7 +6,7 @@
     <title>Profile | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
     <script type="module" src="/js/shell.js?v=preview-2"></script>
-    <script type="module" src="/js/profile.js?v=preview-2"></script>
+    <script type="module" src="/js/profile.js?v=access-1"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -14,7 +14,7 @@
     <main class="page-shell" id="main-content" data-required-record="profile" data-empty-message="No profile is available.">
         <h1>Profile</h1>
         <p id="feedback" role="status" hidden></p>
-        <form class="panel form-grid" data-record data-pending method="post">
+        <form id="profile-form" class="panel form-grid" data-record method="dialog">
             <div class="field-columns">
                 <div class="field"><label for="firstName">First name</label><input id="firstName" name="firstName" autocomplete="given-name" required></div>
                 <div class="field"><label for="lastName">Last name</label><input id="lastName" name="lastName" autocomplete="family-name" required></div>
@@ -23,6 +23,23 @@
             <div class="field"><label for="phoneNumber">Phone number</label><input id="phoneNumber" name="phoneNumber" type="tel" autocomplete="tel"></div>
             <div><button type="submit">Save profile</button></div>
         </form>
+        <form id="password-form" class="panel form-grid" data-record method="dialog" hidden>
+            <h2>Change password</h2>
+            <div class="field">
+                <label for="currentPassword">Current password</label>
+                <input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" required>
+            </div>
+            <div class="field">
+                <label for="newPassword">New password</label>
+                <input id="newPassword" name="newPassword" type="password" autocomplete="new-password" required>
+            </div>
+            <div class="field">
+                <label for="confirmation">Confirm new password</label>
+                <input id="confirmation" name="confirmation" type="password" autocomplete="new-password" required>
+            </div>
+            <div><button type="submit">Change password</button></div>
+        </form>
+        <div class="actions" data-record><button id="sign-out" type="button" class="btn-secondary" hidden>Sign out</button></div>
     </main>
 </body>
 </html>
