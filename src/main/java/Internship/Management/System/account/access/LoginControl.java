@@ -55,14 +55,30 @@ public class LoginControl {
             throw new IllegalStateException("Login requires an active HTTP request and response");
         }
         var session = new Session(UUID.randomUUID(), account.userId(), access);
-        var authentication = UsernamePasswordAuthenticationToken.authenticated(session, null,
-                List.of(new SimpleGrantedAuthority(access.name())));
+        var authorities = new java.util.ArrayList<>(List.of(
+                new SimpleGrantedAuthority("ROLE_" + account.accountContext().userType().name()),
+                new SimpleGrantedAuthority(access.name())));
+        if (canDiscoverOffers(account.accountContext(), access)) {
+            authorities.add(new SimpleGrantedAuthority(SecurityConfig.STUDENT_DISCOVERY));
+        }
+        var authentication = UsernamePasswordAuthenticationToken.authenticated(session, null, authorities);
         sessionStrategy.onAuthentication(authentication, request.getRequest(), request.getResponse());
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         sessionContexts.saveContext(context, request.getRequest(), request.getResponse());
         SecurityContextHolder.setContext(context);
         return session;
+    }
+
+    private boolean canDiscoverOffers(AccountContext context, AccessLevel access) {
+        if (context.userType() != UserType.STUDENT) return false;
+        if (access == AccessLevel.FULL_ROLE_ACCESS) return true;
+        var registration = context.registrationContext();
+        return access == AccessLevel.RESTRICTED && context.emailVerified()
+                && context.accountStatus() == AccountStatus.PENDING && context.successionStatus() == null
+                && (context.organization() == null || context.organization() instanceof University)
+                && registration != null && registration.mode() == RegistrationContext.OrganizationMode.EXISTING_ORGANIZATION
+                && registration.organizationId() > 0;
     }
     @Autowired(required=false)
     public void setOrganizationManagement(IOrganizationManagement organizations) {

@@ -263,6 +263,31 @@ Validation: production compilation and all **83 focused tests** pass, including 
 - Spring rotates the HTTP session ID and CSRF token at login. The filter chain permits the current public pages and static assets explicitly. Future application routes require explicit authorization rules for their intended access levels.
 - Maven compiled and ran 106 focused tests. The four new MVC lifecycle tests use the real Spring Security filter chain and an isolated account lookup double. They cover session rotation and restoration, CSRF, failed credentials, logout and UML termination. The external-datasource smoke test was excluded. The new test is local under the existing `/src/test/` ignore rule.
 
+## SD03 batch 5 / route authorization
+
+Spring stores one `ROLE_<UserType>` and one SD03 AccessLevel authority at login. `STUDENT_DISCOVERY` permits offer browsing and company follow/unfollow for verified students with full access or an existing-university registration awaiting institutional approval. Rejected students and restricted admins lack that authority. The original session ID rotation, CSRF verification and logout remain in use.
+
+The following are proposed integration paths for M2–M5, based on the use case actors and SD03 access branches. The exact HTTP methods and paths are enumerated in SecurityConfig. Routes outside that list are denied. Match controllers to this list or agree amendments with M1 before merging.
+
+| Area | HTTP contract and required authority |
+| --- | --- |
+| Public SD01–SD03 | GET/POST `/accounts/login`, GET/POST `/accounts/register`, GET `/accounts/register/options`, GET/POST `/accounts/verify`, POST `/accounts/verify/resend`. All POSTs require CSRF. |
+| Own account and notifications | Authenticated GET `/accounts/profile`, `/notifications` and `/notifications/{id}`. POST routes cover profile, password, account deletion and own notification read/delete. |
+| Discovery | GET `/offers` and `/offers/{id}` for eligible students, full-access recruiters and university incumbents. POST `/companies/{id}/follow` or `/unfollow` for eligible students. |
+| Student and recruiter work | `/student/...` and `/recruiter/...` require the corresponding role and FULL_ROLE_ACCESS. Domain operations cover submissions, documents, recruiter decisions, offer management and internships as listed in SecurityConfig. |
+| Organization creation | Company admin GET `/companies/new` and POST `/companies`. University admin GET `/universities/new` and POST `/universities`. Both require ORGANIZATION_CREATION. |
+| Existing organization administration | `/company-admin/...` or `/university-admin/...` requires the corresponding admin role and ADMINISTRATION. Member review, succession decisions, application approval, reposts, reassignment and organization changes use the explicitly listed routes. |
+
+M2's verification view `accounts/verification-result` uses `verificationToken` as a hidden field for POST `/accounts/verify` with CSRF. GET displays the confirmation without consuming the link. POST renders `verificationStatus`. Resend POST accepts `email` and sets `resendSubmitted` with the same public acknowledgment for missing, registered and pending addresses. Configure the verification URL to end in `/accounts/verify`. The Student/recruiter/succession persistence blockers above still apply.
+
+Module controls must use the authenticated Session userId and verify ownership, organization, assignment and record status before accessing or mutating data. In particular document and notification IDs are scoped to authorized users, recruiter decisions to assigned offers, and institutional, succession and closure actions to the current administrator of the target organization. The role/access gate applies to the URL. It cannot establish record-level ownership.
+
+For permission changes, SD05/SD06 and account or organization deletion should expire the affected user's Spring Security sessions **after successful commit**, including both parties to an administration transfer. Use Spring Security SessionRegistry and ConcurrentSessionFilter with principal identity keyed by user UUID and HttpSessionEventPublisher for the single-node deployment. Cluster deployments should use indexed Spring Session storage and delete sessions by principal UUID. Force reauthentication to recompute access through LoginControl. Until those hooks exist, authorities reflect login-time state. Check current ownership in administrative business operations on every request and require the revocation hooks before exposing status/authority mutations.
+
+Use case source: [Use Case Diagram.drawio](https://drive.google.com/file/d/1Ckrk8_PzCRbGU_WxqazU92CB3XTmv8pN/view). Cross-check SD03, SD05–SD06 and the Workflows page of the class diagram for state and authorization guards.
+
+Maven compiled and passed 109 local tests, including public verification and resend CSRF checks, allowed and denied route tests, and a real pending-student login through the filter chain. Module routes without controllers were tested for passage through the filter (404) versus denial (403). The external datasource smoke test was excluded.
+
 ## Source references
 
 All supplied from the [project Drive folder](https://drive.google.com/drive/folders/1pE20v5qYJOkaHJVAxrQJ4T5K95rM9sm5); retrieved 2026-12-11. Use diagram page IDs/names to locate rules.

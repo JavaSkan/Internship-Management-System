@@ -1,12 +1,15 @@
 package Internship.Management.System.account.access;
 
 import jakarta.servlet.DispatcherType;
+import Internship.Management.System.account.UserType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
@@ -15,10 +18,20 @@ import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
 import java.util.List;
+import static org.springframework.security.authorization.AuthorizationManagers.*;
+import static org.springframework.security.authorization.AuthorityAuthorizationManager.*;
+import static Internship.Management.System.account.UserType.*;
+import static Internship.Management.System.account.access.AccessLevel.*;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+    static final String STUDENT_DISCOVERY = "STUDENT_DISCOVERY";
+
+    private static AuthorizationManager<RequestAuthorizationContext> gate(UserType role, AccessLevel access) {
+        return allOf(hasRole(role.name()), hasAuthority(access.name()));
+    }
+
     @Bean
     HttpSessionSecurityContextRepository sessionSecurityContextRepository() {
         return new HttpSessionSecurityContextRepository();
@@ -45,8 +58,57 @@ public class SecurityConfig {
                 .authorizeHttpRequests(routes -> routes
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/", "/accounts/login", "/accounts/register",
-                                "/accounts/register/options", "/css/**", "/js/**", "/vendor/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/accounts/login", "/accounts/register").permitAll()
+                                "/accounts/register/options", "/accounts/verify", "/css/**", "/js/**", "/vendor/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/accounts/login", "/accounts/register",
+                                "/accounts/verify", "/accounts/verify/resend").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/accounts/profile", "/notifications", "/notifications/{id}").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/accounts/profile", "/accounts/password", "/accounts/delete",
+                                "/notifications/{id}/read", "/notifications/{id}/delete").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/offers", "/offers/{id}").access(anyOf(
+                                allOf(hasRole(STUDENT.name()), hasAuthority(STUDENT_DISCOVERY)),
+                                gate(COMPANY_RECRUITER, FULL_ROLE_ACCESS), gate(UNIVERSITY_ADMIN, ADMINISTRATION)))
+                        .requestMatchers(HttpMethod.POST, "/companies/{id}/follow", "/companies/{id}/unfollow")
+                                .access(allOf(hasRole(STUDENT.name()), hasAuthority(STUDENT_DISCOVERY)))
+                        .requestMatchers(HttpMethod.GET, "/student/applications", "/student/applications/{id}",
+                                "/student/documents", "/student/documents/{id}", "/student/internships", "/student/internships/{id}")
+                                .access(gate(STUDENT, FULL_ROLE_ACCESS))
+                        .requestMatchers(HttpMethod.POST, "/student/applications", "/student/applications/{id}/confirm",
+                                "/student/applications/{id}/withdraw", "/student/documents",
+                                "/student/documents/{id}/delete", "/student/documents/{id}/select-cv")
+                                .access(gate(STUDENT, FULL_ROLE_ACCESS))
+                        .requestMatchers(HttpMethod.GET, "/recruiter/offers", "/recruiter/offers/{id}",
+                                "/recruiter/applications", "/recruiter/applications/{id}",
+                                "/recruiter/applications/{id}/documents/{documentId}",
+                                "/recruiter/internships", "/recruiter/internships/{id}", "/recruiter/students/{id}")
+                                .access(gate(COMPANY_RECRUITER, FULL_ROLE_ACCESS))
+                        .requestMatchers(HttpMethod.POST, "/recruiter/offers", "/recruiter/offers/{id}/edit",
+                                "/recruiter/offers/{id}/close", "/recruiter/offers/{id}/reopen", "/recruiter/offers/{id}/delete",
+                                "/recruiter/applications/{id}/accept", "/recruiter/applications/{id}/reject",
+                                "/recruiter/internships/{id}/cancel").access(gate(COMPANY_RECRUITER, FULL_ROLE_ACCESS))
+                        .requestMatchers(HttpMethod.GET, "/companies/new").access(gate(COMPANY_ADMIN, ORGANIZATION_CREATION))
+                        .requestMatchers(HttpMethod.POST, "/companies").access(gate(COMPANY_ADMIN, ORGANIZATION_CREATION))
+                        .requestMatchers(HttpMethod.GET, "/universities/new").access(gate(UNIVERSITY_ADMIN, ORGANIZATION_CREATION))
+                        .requestMatchers(HttpMethod.POST, "/universities").access(gate(UNIVERSITY_ADMIN, ORGANIZATION_CREATION))
+                        .requestMatchers(HttpMethod.GET, "/company-admin/recruiters", "/company-admin/recruiters/{id}",
+                                "/company-admin/offers", "/company-admin/organization")
+                                .access(gate(COMPANY_ADMIN, ADMINISTRATION))
+                        .requestMatchers(HttpMethod.POST, "/company-admin/recruiters/{id}/verify",
+                                "/company-admin/recruiters/{id}/reject", "/company-admin/recruiters/{id}/delete",
+                                "/company-admin/offers/reassign", "/company-admin/organization/edit",
+                                "/company-admin/organization/close", "/company-admin/organization/transfer")
+                                .access(gate(COMPANY_ADMIN, ADMINISTRATION))
+                        .requestMatchers(HttpMethod.GET, "/university-admin/students", "/university-admin/students/{id}",
+                                "/university-admin/applications", "/university-admin/applications/{id}",
+                                "/university-admin/internships", "/university-admin/internships/{id}",
+                                "/university-admin/succession", "/university-admin/succession/{id}", "/university-admin/organization")
+                                .access(gate(UNIVERSITY_ADMIN, ADMINISTRATION))
+                        .requestMatchers(HttpMethod.POST, "/university-admin/students/{id}/verify",
+                                "/university-admin/students/{id}/reject", "/university-admin/students/{id}/delete",
+                                "/university-admin/applications/{id}/approve", "/university-admin/applications/{id}/reject",
+                                "/university-admin/offers/{id}/repost", "/university-admin/offers/{id}/remove-repost",
+                                "/university-admin/succession/{id}/accept", "/university-admin/succession/{id}/reject",
+                                "/university-admin/organization/edit", "/university-admin/organization/close")
+                                .access(gate(UNIVERSITY_ADMIN, ADMINISTRATION))
                         .anyRequest().denyAll())
                 .logout(config -> config.logoutSuccessUrl("/accounts/login?logout"))
                 .build();
