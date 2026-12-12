@@ -1,0 +1,84 @@
+{
+  "accounts/register": {
+    "always": {"universities":[{"id":1,"name":"University of Tunis"}],"companies":[{"id":2,"name":"Atlas Studio"}],"registrationResult":{"status":"VERIFICATION_EMAIL_SENT","errors":[]}},
+    "populated": {"formValues":{"firstName":"Ines","lastName":"Salem","email":"ines@example.org","userType":"STUDENT","organizationId":"1","studentNumber":"2026001","academicYear":"2026–2027","specialization":"Computer Science"}},
+    "error": {"errorMessage":"Please check the highlighted fields.","fieldErrors":{"email":"This email is already registered."},"registrationResult":{"status":"VALIDATION_ERROR","errors":["Email is already registered or awaiting verification"]}},
+    "mailFailed": {"registrationResult":{"status":"EMAIL_NOT_SENT","errors":[]}}
+  },
+  "accounts/login": {
+    "populated": {"formValues":{"username":"ines@example.org"}},
+    "error": {"errorMessage":"The email address or password is incorrect."}
+  },
+  "accounts/profile": {
+    "populated": {"profile":{"firstName":"Ines","lastName":"Salem","email":"ines@example.org","phoneNumber":"+216 22 000 000"}}
+  },
+  "accounts/verification-result": {
+    "populated": {"verificationStatus":"verified","verificationMessage":"Your email address has been verified."},
+    "error": {"errorMessage":"This verification link has expired.","verificationStatus":"invalid","verificationMessage":"Request a new verification email to continue.","formValues":{"email":"ines@example.org"}}
+  },
+  "organizations/details": {
+    "populated": {"organization":{"name":"Atlas Studio","type":"Company","description":"A product design and engineering studio based in Tunis."},"canVerifyMembers":true},
+    "roles": {"UNIVERSITY_ADMIN":{"organization":{"name":"University of Tunis","type":"University","description":"A university based in Tunis."}}}
+  },
+  "organizations/form": {
+    "populated": {"organizationType":"Company","formValues":{"name":"Atlas Studio","description":"A product design studio based in Tunis."}},
+    "roles": {"UNIVERSITY_ADMIN":{"organizationType":"University","formValues":{"name":"University of Tunis","description":"A university based in Tunis."}}},
+    "error": {"errorMessage":"Please check the highlighted fields.","fieldErrors":{"name":"This organization name is already in use."}}
+  },
+  "organizations/member-verification": {
+    "populated": {"members":[{"id":1,"name":"Sami Ben Ali","email":"sami@example.org","accountType":"Company recruiter"}]},
+    "roles": {"UNIVERSITY_ADMIN":{"members":[{"id":1,"name":"Ines Salem","email":"ines@example.org","accountType":"Student"}]}},
+    "error": {"errorMessage":"Another administrator has already decided this request."}
+  },
+  "organizations/succession": {
+    "roles": {"COMPANY_ADMIN":{"successors":[{"name":"Sami Ben Ali","status":"Eligible recruiter"}]},"UNIVERSITY_ADMIN":{"successors":[{"name":"Sami Ben Ali","status":"Pending succession request"}]}}
+  },
+  "notifications/list": {
+    "populated": {"notifications":[{"id":1,"title":"Application status updated","message":"An internship application in your workspace has a new status.","createdAt":"2026-12-12","read":false}]}
+  },
+  "notifications/details": {
+    "populated": {"notification":{"id":1,"title":"Application status updated","message":"An internship application in your workspace has a new status.","createdAt":"2026-12-12","read":false}}
+  },
+  "offers/list": {
+    "populated": {"offers":[{"id":1,"title":"Product design intern","companyName":"Atlas Studio","location":"Tunis","description":"Work alongside the design team to prototype accessible web interfaces.","deadline":"2027-03-15","status":"OPEN"}]}
+  },
+  "offers/details": {
+    "populated": {"offer":{"id":1,"title":"Product design intern","companyName":"Atlas Studio","location":"Tunis","description":"Work alongside the design team to prototype accessible web interfaces.","deadline":"2027-03-15","status":"OPEN"},"canApply":false},
+    "roles": {"STUDENT":{"canApply":true}}
+  },
+  "offers/form": {
+    "populated": {"formValues":{"id":1,"title":"Product design intern","companyName":"Atlas Studio","location":"Tunis","description":"Work alongside the design team to prototype accessible web interfaces.","deadline":"2027-03-15","status":"OPEN"}},
+    "error": {"errorMessage":"Please check the highlighted fields.","formValues":{"id":1,"title":"Product design intern","companyName":"Atlas Studio","location":"Tunis","description":"Work alongside the design team to prototype accessible web interfaces.","deadline":"2020-01-01","status":"OPEN"},"fieldErrors":{"deadline":"Choose a future application deadline."}}
+  },
+  "documents/list": {
+    "populated": {"documents":[{"id":1,"fileName":"Ines-Salem-CV.pdf","type":"CV","currentCv":true,"canDelete":false},{"id":2,"fileName":"Design-portfolio.pdf","type":"SUPPORTING","currentCv":false,"canDelete":true}]},
+    "error": {"errorMessage":"Please check the highlighted fields.","fieldErrors":{"file":"Choose a PDF file to upload."}}
+  },
+  "applications/submit": {
+    "populated": {"offer":{"id":1,"title":"Product design intern","companyName":"Atlas Studio","location":"Tunis","description":"Work alongside the design team to prototype accessible web interfaces.","deadline":"2027-03-15","status":"OPEN"},"cvs":[{"id":1,"fileName":"Ines-Salem-CV.pdf","type":"CV","currentCv":true,"canDelete":false}],"coverLetters":[{"id":3,"fileName":"Ines-Salem-Cover-Letter.pdf","type":"COVER_LETTER"}],"documents":[{"id":2,"fileName":"Design-portfolio.pdf","type":"SUPPORTING","currentCv":false,"canDelete":true}],"formValues":{"cvId":"1","coverLetterId":"3","documentIds":["2"]}},
+    "error": {"errorMessage":"Please check the highlighted fields.","formValues":{"coverLetterId":"3","documentIds":["2"]},"fieldErrors":{"cvId":"Select a CV before submitting."}}
+  },
+  "applications/list": {
+    "populated": {"applications":[{"id":1,"offerTitle":"Product design intern","companyName":"Atlas Studio","studentName":"Ines Salem","status":"PENDING"},{"id":2,"offerTitle":"Web development intern","companyName":"Carthage Labs","studentName":"Ines Salem","status":"ACCEPTED"},{"id":3,"offerTitle":"Data analytics intern","companyName":"Medina Analytics","studentName":"Ines Salem","status":"REJECTED"}]},
+    "roles": {"UNIVERSITY_ADMIN":{"applications":[{"id":1,"offerTitle":"Product design intern","companyName":"Atlas Studio","studentName":"Ines Salem","status":"STUDENT_CONFIRMED"}]}},
+    "stages": {"university":{"applications":[{"id":1,"offerTitle":"Product design intern","companyName":"Atlas Studio","studentName":"Ines Salem","status":"STUDENT_CONFIRMED"}]}}
+  },
+  "applications/details": {
+    "populated": {"application":{"id":1,"offerTitle":"Product design intern","companyName":"Atlas Studio","studentName":"Ines Salem","status":"PENDING"},"submittedDocuments":[{"id":1,"fileName":"Ines-Salem-CV.pdf","type":"CV","currentCv":true,"canDelete":false},{"id":3,"fileName":"Ines-Salem-Cover-Letter.pdf","type":"COVER_LETTER"},{"id":2,"fileName":"Design-portfolio.pdf","type":"SUPPORTING","currentCv":false,"canDelete":true}]},
+    "roles": {"STUDENT":{"canWithdraw":true},"COMPANY_RECRUITER":{"canReview":true,"studentProfile":{"academicYear":"2026–2027","specialization":"Computer Science"}},"UNIVERSITY_ADMIN":{"application":{"id":1,"offerTitle":"Product design intern","companyName":"Atlas Studio","studentName":"Ines Salem","status":"STUDENT_CONFIRMED"},"canReview":true,"reviewStage":"university"}},
+    "error": {"errorMessage":"This application can no longer be withdrawn."}
+  },
+  "applications/review": {
+    "populated": {"application":{"id":1,"offerTitle":"Product design intern","companyName":"Atlas Studio","studentName":"Ines Salem","status":"PENDING"},"reviewStage":"recruiter"},
+    "roles": {"UNIVERSITY_ADMIN":{"application":{"id":1,"offerTitle":"Product design intern","companyName":"Atlas Studio","studentName":"Ines Salem","status":"STUDENT_CONFIRMED"},"reviewStage":"university"}},
+    "stages": {"university":{"application":{"id":1,"offerTitle":"Product design intern","companyName":"Atlas Studio","studentName":"Ines Salem","status":"STUDENT_CONFIRMED"},"reviewStage":"university"}},
+    "error": {"errorMessage":"Please check the highlighted fields.","formValues":{"decision":"REJECT"},"fieldErrors":{"reason":"Enter the reason for this decision."}}
+  },
+  "internships/list": {
+    "populated": {"internships":[{"id":1,"offerTitle":"Product design intern","companyName":"Atlas Studio","studentName":"Ines Salem","status":"APPROVED","startDate":"2027-06-01","endDate":"2027-08-31","applicationId":1}]}
+  },
+  "internships/details": {
+    "populated": {"internship":{"id":1,"offerTitle":"Product design intern","companyName":"Atlas Studio","studentName":"Ines Salem","status":"APPROVED","startDate":"2027-06-01","endDate":"2027-08-31","applicationId":1}}
+  },
+  "frontend/workspace": {}
+}
