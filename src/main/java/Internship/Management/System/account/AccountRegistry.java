@@ -6,6 +6,9 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
+import java.util.Locale;
+import java.util.Objects;
+import org.springframework.dao.DuplicateKeyException;
 @Repository
 public class AccountRegistry {
     private final UserRepository users;
@@ -13,10 +16,12 @@ public class AccountRegistry {
     private final PasswordEncoder encoder;
     private final EntityManager entities;
     private final VerificationTokenRepository tokens;
+    private final RegistrationOrganizations organizations;
     public AccountRegistry(UserRepository users, PendingRegistrationRepository pending, PasswordEncoder encoder, EntityManager entities,
-                           VerificationTokenRepository tokens) {
+                           VerificationTokenRepository tokens, RegistrationOrganizations organizations) {
         this.users=users; this.pending=pending; this.encoder=encoder; this.entities=entities;
         this.tokens=tokens;
+        this.organizations=organizations;
     }
     public boolean emailExists(String email) {
         return email != null && !email.isBlank() && users.existsByEmailIgnoreCase(email.strip());
@@ -35,6 +40,50 @@ public class AccountRegistry {
                 .map(token -> new TokenAndRegistration(token, token.getPendingRegistration()));
     }
     public boolean pendingEmailExists(String email) { return pending.existsByEmail(email); }
+    /**
+     * Called only after successful token validation by the future SD02 control.
+     * Uses pending data (already hashed), never the plaintext registration DTO.
+     * The caller's transaction must also consume the token and record requests.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public User createAccount(PendingRegistration data, UserType concreteType) {
+        Objects.requireNonNull(data, "Pending registration is required");
+        Objects.requireNonNull(concreteType, "Concrete type is required");
+        if (data.getConcreteType() != concreteType) throw new IllegalArgumentException("Concrete type does not match pending registration");
+        String email = data.getEmail().strip().toLowerCase();
+        if (emailExists(email)) throw new DuplicateKeyException("Email is already registered"); //no dup accounts with same email
+        RegistrationData fields = data.getRoleFields();
+        RegistrationContext context = data.getOrganizationContext();
+        boolean existing = context.mode() == RegistrationContext.OrganizationMode.EXISTING_ORGANIZATION;
+        //
+        if ((concreteType == UserType.COMPANY_ADMIN && existing)
+                || ((concreteType == UserType.STUDENT || concreteType == UserType.COMPANY_RECRUITER) && !existing)
+                || (existing && context.organizationId() <= 0))
+            throw new IllegalArgumentException("Invalid registration context for concrete type");
+        ProfileData profile = new ProfileData(fields.firstName(), fields.lastName(), email, fields.phoneNumber());
+        User account = switch (concreteType) {
+            case STUDENT -> new Student(profile, data.getPasswordHash(), true,
+                    new AcademicInformation(fields.studentNumber(), fields.academicYear(), fields.specialization()),
+                    Objects.requireNonNull(organizations.findUniversity(context.organizationId()), "Selected university no longer exists"));
+            case COMPANY_RECRUITER -> new CompanyRecruiter(profile, data.getPasswordHash(), true,
+                    Objects.requireNonNull(organizations.findCompany(context.organizationId()), "Selected company no longer exists"));
+            case COMPANY_ADMIN -> new CompanyAdmin(profile, data.getPasswordHash(), true);
+            case UNIVERSITY_ADMIN -> {
+                UniversityAdmin admin = new UniversityAdmin(profile, data.getPasswordHash(), true);
+                if (existing) {
+                    Objects.requireNonNull(organizations.findUniversity(context.organizationId()), "Selected university no longer exists");
+                    admin.initializeSuccessionCandidate();
+                }
+                yield admin;
+            }
+        };
+        account.initializeRegistrationContext(context);
+        // INSERT instead of merge: never overwrite an existing account with an assigned UUID.
+        // Flushing exposes uniqueness/mapping failures before reporting creation success.
+        entities.persist(account);
+        entities.flush();
+        return account;
+    }
     @Transactional(propagation=Propagation.MANDATORY)
     public PendingRegistration storePendingRegistration(RegistrationData data, UserType concreteType) {
         if (data.userType()!=concreteType) throw new IllegalArgumentException("Concrete type does not match registration");

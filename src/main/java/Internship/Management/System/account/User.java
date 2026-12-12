@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import Internship.Management.System.account.registration.RegistrationContext;
 
 /** Account identity. Email verification and institutional approval are separate facts. */
 @Entity
@@ -39,8 +40,26 @@ public abstract class User {
     @Column(nullable = false)
     private boolean emailVerified;
 
+    // M1 registration provenance, not a replacement for M3 organization relationships.
+    @Enumerated(EnumType.STRING)
+    private RegistrationContext.OrganizationMode registrationMode;
+    private Long registrationOrganizationId;
+
+    //Transient means that JPA will not take it into consideration to sync it with the Database.
+    @Transient
+    public RegistrationContext getRegistrationContext() {
+        return registrationMode == null ? null : new RegistrationContext(registrationMode, registrationOrganizationId);
+    }
+
+    void initializeRegistrationContext(RegistrationContext context) {
+        Objects.requireNonNull(context, "Registration context is required");
+        if (registrationMode != null) throw new IllegalStateException("Registration context is already initialized");
+        registrationMode = context.mode();
+        registrationOrganizationId = context.organizationId();
+    }
+
     protected User() {
-        // JPA only.
+        // protected constructors are needed by JPA.
     }
 
     /** Trusted backend input: encodedPassword is a hash from pending registration, not raw input. */

@@ -10,7 +10,7 @@ class AccountRegistryTest {
         var users=mock(UserRepository.class);
         var entities=mock(EntityManager.class);
         var encoder=PasswordEncoderFactories.createDelegatingPasswordEncoder();
-        var registry=new AccountRegistry(users,mock(PendingRegistrationRepository.class),encoder,entities,mock(VerificationTokenRepository.class));
+        var registry=new AccountRegistry(users,mock(PendingRegistrationRepository.class),encoder,entities,mock(VerificationTokenRepository.class),mock(RegistrationOrganizations.class));
         var data=new RegistrationData(UserType.COMPANY_ADMIN,"Ada","Lovelace","ada@example.test","secret",null,null,null,null,RegistrationContext.newOrganization());
         var pending=registry.storePendingRegistration(data,UserType.COMPANY_ADMIN);
         assertTrue(encoder.matches("secret",pending.getPasswordHash()));

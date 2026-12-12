@@ -14,7 +14,7 @@ class AccountRegistryTokenLookupTest {
     private final PendingRegistrationRepository pending = mock(PendingRegistrationRepository.class);
     private final VerificationTokenRepository tokens = mock(VerificationTokenRepository.class);
     private final EntityManager entities = mock(EntityManager.class);
-    private final AccountRegistry registry = new AccountRegistry(users,pending,mock(PasswordEncoder.class),entities,tokens);
+    private final AccountRegistry registry = new AccountRegistry(users,pending,mock(PasswordEncoder.class),entities,tokens,mock(RegistrationOrganizations.class));
     private final String raw = "A".repeat(43);
     private final Clock issued = Clock.fixed(Instant.parse("2026-12-12T12:00:00Z"),ZoneOffset.UTC);
     private PendingRegistration registration() {
