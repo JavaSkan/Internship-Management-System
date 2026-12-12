@@ -1,4 +1,4 @@
-﻿# Internship Management System
+# Internship Management System
 
 IMS is a student-built application for managing internship offers, applications and placements.
 
