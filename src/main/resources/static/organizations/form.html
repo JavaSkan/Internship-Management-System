@@ -5,16 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Create organization | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js?v=preview-2"></script>
-    <script type="module" src="/js/organization.js?v=preview-2"></script>
+    <script type="module" src="/js/shell.js?v=prototype-1"></script>
+    <script type="module" src="/js/organization.js?v=prototype-1"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header id="site-header" class="site-header"></header>
     <main class="page-shell" id="main-content">
-        <h1>Create organization</h1>
+        <h1 id="organization-form-title">Create organization</h1>
         <p id="feedback" role="status" hidden></p>
-        <form id="organization-form" class="panel form-grid" method="dialog">
+        <form id="organization-form" class="panel form-grid" method="dialog" hidden>
             <div class="field">
                 <label for="name">Organization name</label>
                 <input id="name" name="name" type="text" required aria-describedby="name-error">
@@ -27,7 +27,7 @@
             </div>
             <div><button type="submit" disabled>Create organization</button></div>
         </form>
-        <noscript><p>Enable JavaScript to create a mock organization in this tab.</p></noscript>
+        <noscript><p>Enable JavaScript to use this form.</p></noscript>
         <a href="/organizations/details.html">Back to organization</a>
     </main>
 </body>

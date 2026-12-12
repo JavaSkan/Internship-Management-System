@@ -6,10 +6,11 @@ import java.util.Optional;
 import Internship.Management.System.account.Administrator;
 import Internship.Management.System.account.CompanyAdmin;
 import Internship.Management.System.account.UniversityAdmin;
+import Internship.Management.System.account.UserType;
 
 
 @Component
-public class OrganizationDirectory {
+public class OrganizationDirectory implements IOrganizationManagement {
     private final CompanyRepository companyRepository;
     private final UniversityRepository universityRepository;
 
@@ -32,12 +33,29 @@ public class OrganizationDirectory {
         };
     }
 
-    public List<Company> listCompanies() {
-        return companyRepository.findAll();
+    public List<Option> listCompanies() {
+        return companyRepository.findAll().stream().map(company -> new Option(company.getCompanyId(), company.getName())).toList();
     }
 
-    public List<University> listUniversities() {
-        return universityRepository.findAll();
+    public List<Option> listUniversities() {
+        return universityRepository.findAll().stream().map(university -> new Option(university.getUniversityId(), university.getName())).toList();
+    }
+
+    @Override
+    public boolean exists(UserType type, Long id) {
+        return id != null && switch (type) {
+            case STUDENT, UNIVERSITY_ADMIN -> universityRepository.existsById(id);
+            case COMPANY_RECRUITER, COMPANY_ADMIN -> companyRepository.existsById(id);
+        };
+    }
+
+    @Override public Company findCompany(Long id) { return findCompanyById(id).orElse(null); }
+    @Override public University findUniversity(Long id) { return findUniversityById(id).orElse(null); }
+    @Override public CompanyAdmin getCompanyAdministrator(Long id) {
+        return findCompanyById(id).map(Company::getAdministrator).orElse(null);
+    }
+    @Override public UniversityAdmin getUniversityAdministrator(Long id) {
+        return findUniversityById(id).map(University::getAdministrator).orElse(null);
     }
 
     public Optional<Company> findCompanyById(Long id) {
@@ -64,8 +82,16 @@ public class OrganizationDirectory {
 
     public void delete(Organization organization) {
         switch (organization) {
-            case Company company -> companyRepository.delete(company);
-            case University university -> universityRepository.delete(university);
+            case Company company -> {
+                company.clearAdministratorForRemoval();
+                companyRepository.delete(company);
+                companyRepository.flush();
+            }
+            case University university -> {
+                university.getAdministrator().synchronizeUniversityAssignment(null);
+                universityRepository.delete(university);
+                universityRepository.flush();
+            }
             default -> throw new IllegalArgumentException(
                     "Unsupported organization type.");
         }

@@ -13,10 +13,22 @@ import Internship.Management.System.organization.IOrganizationManagement;
 import Internship.Management.System.organization.succession.SuccessionRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Duration;
+import java.util.UUID;
+import java.security.Principal;
+import Internship.Management.System.account.access.AccountPrincipal;
+import Internship.Management.System.application.ApplicationPorts;
+import Internship.Management.System.organization.University;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 
 @Repository
-public class AccountRegistry {
+public class AccountRegistry implements ApplicationPorts.Accounts {
     private final UserRepository users;
     private final PendingRegistrationRepository pending;
     private final PasswordEncoder encoder;
@@ -24,6 +36,8 @@ public class AccountRegistry {
     private final VerificationTokenRepository tokens;
     private final RegistrationOrganizations organizations;
     private VerificationLinkIssuer linkIssuer;
+    @Autowired(required = false)
+    private SessionRegistry sessions;
     @Autowired
     public void setVerificationLinkIssuer(VerificationLinkIssuer issuer) {
         linkIssuer = Objects.requireNonNull(issuer);
@@ -41,6 +55,101 @@ public class AccountRegistry {
     public Optional<User> findByEmail(String email) {
         if(email==null || email.isBlank()) return Optional.empty();
         return users.findByEmailIgnoreCase(email.strip().toLowerCase(Locale.ROOT));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<User> findByIdentity(String identity) {
+        if (identity == null) return Optional.empty();
+        if (identity.contains("@")) return findByEmail(identity);
+        UUID id;
+        try {
+            id = UUID.fromString(identity);
+        } catch (IllegalArgumentException invalid) {
+            return Optional.empty();
+        }
+        return users.findById(id);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public CompanyAdmin replaceRecruiterWithAdmin(CompanyRecruiter recruiter) {
+        UUID id = recruiter.getUserId();
+        entities.flush();
+        entities.createNativeQuery("delete from company_recruiters where user_id = :id").setParameter("id", id).executeUpdate();
+        entities.createNativeQuery("insert into administrators (user_id) values (:id)").setParameter("id", id).executeUpdate();
+        entities.createNativeQuery("insert into company_admins (user_id) values (:id)").setParameter("id", id).executeUpdate();
+        entities.clear();
+        return entities.find(CompanyAdmin.class, id);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void transferPendingReviews(User outgoing, User successor) {
+        entities.createQuery("update InstitutionalReviewRequest r set r.reviewer = :successor where r.reviewer.userId = :id")
+                .setParameter("successor", successor).setParameter("id", outgoing.getUserId()).executeUpdate();
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void revokeSessions(User user) {
+        if (sessions == null) return;
+        UUID id = user.getUserId();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() {
+                for (Object principal : sessions.getAllPrincipals()) {
+                    if (principal instanceof AccountPrincipal account && id.equals(account.getUserId())) {
+                        sessions.getAllSessions(principal, false).forEach(SessionInformation::expireNow);
+                    }
+                }
+            }
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public User requireUser(Principal principal) {
+        Optional<User> account = Optional.empty();
+        if (principal instanceof Authentication authentication && authentication.isAuthenticated()
+                && authentication.getPrincipal() instanceof AccountPrincipal identity) {
+            account = users.findById(identity.getUserId());
+        } else if (principal != null) {
+            account = findByIdentity(principal.getName());
+        }
+        return account.filter(User::getEmailVerified)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign in to continue."));
+    }
+
+    @Override @Transactional(readOnly = true)
+    public Optional<ApplicationPorts.Account> authenticatedAccount(String identity) {
+        return findByIdentity(identity).filter(User::getEmailVerified).map(this::applicationAccount);
+    }
+
+    @Override @Transactional(readOnly = true)
+    public Optional<ApplicationPorts.Account> find(UUID id) {
+        return users.findById(id).map(this::applicationAccount);
+    }
+
+    @Override @Transactional(readOnly = true)
+    public Optional<ApplicationPorts.StudentProfile> studentProfile(UUID id) {
+        return users.findById(id).filter(Student.class::isInstance).map(Student.class::cast)
+                .map(student -> new ApplicationPorts.StudentProfile(student.getAcademicYear(), student.getSpecialization()));
+    }
+
+    @Override @Transactional(readOnly = true)
+    public Optional<UUID> universityAdministrator(long universityId) {
+        return incumbent(entities.find(University.class, universityId));
+    }
+
+    @Override @Transactional
+    public boolean lockUniversityAdministrator(long universityId, UUID accountId) {
+        return incumbent(entities.find(University.class, universityId, jakarta.persistence.LockModeType.PESSIMISTIC_READ))
+                .filter(accountId::equals).isPresent();
+    }
+
+    private Optional<UUID> incumbent(University university) {
+        return Optional.ofNullable(university).map(University::getAdministrator).filter(User::isActive).map(User::getUserId);
+    }
+
+    private ApplicationPorts.Account applicationAccount(User user) {
+        Long universityId = user.organizationContext() instanceof University university ? university.getUniversityId() : null;
+        return new ApplicationPorts.Account(user.getUserId(), user.getUserType(), user.isActive(), universityId,
+                user.getFirstName() + " " + user.getLastName());
     }
     /**
      * SD02 lookup accepts the opaque URL value, not an email or digest. A missing

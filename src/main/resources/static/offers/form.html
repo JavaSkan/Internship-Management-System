@@ -5,16 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Publish an offer | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js?v=preview-2"></script>
-    <script type="module" src="/js/offer.js?v=preview-2"></script>
+    <script type="module" src="/js/shell.js?v=prototype-1"></script>
+    <script type="module" src="/js/offer.js?v=prototype-1"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header id="site-header" class="site-header"></header>
     <main class="page-shell" id="main-content">
-        <h1>Publish an offer</h1>
+        <h1 id="offer-form-title">Publish an offer</h1>
         <p id="feedback" role="status" hidden></p>
-        <form class="panel form-grid" method="post" data-pending>
+        <form id="offer-publication" class="panel form-grid" method="dialog">
             <div class="field">
                 <label for="title">Internship title</label>
                 <input id="title" name="title" type="text" required aria-describedby="title-error">
@@ -30,12 +30,19 @@
                 <textarea id="description" name="description" rows="4" required aria-describedby="description-error"></textarea>
                 <span id="description-error" class="field-error"></span>
             </div>
-            <div class="field">
-                <label for="deadline">Application deadline</label>
-                <input id="deadline" name="deadline" type="date" required aria-describedby="deadline-error">
-                <span id="deadline-error" class="field-error"></span>
-            </div>
-            <div><button type="submit">Publish offer</button></div>
+            <fieldset id="publication-fields" class="form-grid" disabled hidden>
+                <legend>Internship requirements and dates</legend>
+                <div class="field"><label for="requirements">Requirements</label><textarea id="requirements" name="requirements" required></textarea></div>
+                <div class="field"><label for="internshipType">Internship type</label><select id="internshipType" name="internshipType" required>
+                    <option value="INTERNSHIP">Internship</option><option value="PFE">Final-year project</option>
+                </select></div>
+                <div class="field-columns">
+                    <div class="field"><label for="startDate">Start date</label><input id="startDate" name="startDate" type="date" required></div>
+                    <div class="field"><label for="endDate">End date</label><input id="endDate" name="endDate" type="date" required></div>
+                </div>
+                <p id="dates-locked" hidden>These dates are reserved by a student confirmation.</p>
+            </fieldset>
+            <div><button type="submit" disabled>Publish offer</button></div>
         </form>
         <a href="/offers/list.html">Back to offers</a>
     </main>

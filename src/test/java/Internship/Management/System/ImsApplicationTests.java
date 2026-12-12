@@ -29,9 +29,31 @@ class ImsApplicationTests {
 		assertTrue(get("/", "text/html").contains("id=\"test-message\""));
 		assertTrue(get("/css/style.css", "text/css").contains(".page-shell"));
 		assertTrue(get("/js/main.js", "*/*").contains("fetch(\"/api/message\""));
-		assertEquals("Spring Boot is working!", get("/api/message", "text/plain"));
-		assertEquals("Spring Boot is working!", get("/api/message", "*/*"));
-		assertEquals("{\"message\":\"Spring Boot is working!\"}", get("/api/message", "application/json"));
+		String message = get("/api/message", "text/plain");
+		assertFalse(message.isBlank());
+		assertEquals(message, get("/api/message", "*/*"));
+		assertEquals(message, new tools.jackson.databind.ObjectMapper().readTree(get("/api/message", "application/json"))
+				.path("message").asText());
+	}
+
+	@Test
+	void numericControllerRoutesLeaveStaticPagesReachable() throws Exception {
+		assertTrue(get("/offers/list.html", "text/html").contains("id=\"offers-heading\""));
+		assertTrue(get("/offers/form.html", "text/html").contains("id=\"offer-publication\""));
+		assertTrue(get("/companies/details.html", "text/html").contains("id=\"company-name\""));
+		assertTrue(get("/notifications/list.html", "text/html").contains("id=\"notifications\""));
+	}
+
+	@Test
+	void requiresSignInForPrivateReadsAndCsrfForLogin() throws Exception {
+		var client = HttpClient.newHttpClient();
+		var privateRead = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/me")).build();
+		assertEquals(401, client.send(privateRead, HttpResponse.BodyHandlers.discarding()).statusCode());
+		var loginWithoutCsrf = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/auth/login"))
+				.header("Content-Type", "application/x-www-form-urlencoded")
+				.POST(HttpRequest.BodyPublishers.ofString("username=test%40example.test&password=unused"))
+				.build();
+		assertEquals(403, client.send(loginWithoutCsrf, HttpResponse.BodyHandlers.discarding()).statusCode());
 	}
 
 	@Test

@@ -24,9 +24,15 @@ class UserMappingTest {
                     .addAnnotatedClass(CompanyAdmin.class).addAnnotatedClass(UniversityAdmin.class)
                     .addAnnotatedClass(PendingRegistration.class).addAnnotatedClass(VerificationToken.class)
                     .addAnnotatedClass(InstitutionalReviewRequest.class).addAnnotatedClass(SuccessionRequest.class)
+                    .addAnnotatedClass(Internship.Management.System.organization.Company.class)
+                    .addAnnotatedClass(Internship.Management.System.organization.University.class)
+                    .addAnnotatedClass(Internship.Management.System.document.Document.class)
+                    .addAnnotatedClass(Internship.Management.System.application.Application.class)
+                    .addAnnotatedClass(Internship.Management.System.internship.Internship.class)
+                    .addAnnotatedClass(Internship.Management.System.offer.InternshipOffer.class)
                     .buildMetadata();
             assertDoesNotThrow(metadata::validate);
-            assertEquals(10, metadata.getEntityBindings().size());
+            assertEquals(16, metadata.getEntityBindings().size());
         } finally {
             StandardServiceRegistryBuilder.destroy(registry);
         }

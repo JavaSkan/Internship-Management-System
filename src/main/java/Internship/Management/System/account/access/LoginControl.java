@@ -2,82 +2,36 @@ package Internship.Management.System.account.access;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.authentication.*;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.CredentialsContainer;
 import org.springframework.stereotype.Service;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Objects;
+import java.security.Principal;
 import Internship.Management.System.account.*;
 import Internship.Management.System.organization.*;
 import Internship.Management.System.organization.succession.SuccessionStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
-import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
-import java.util.List;
-import java.util.UUID;
+import java.util.Optional;
 import Internship.Management.System.account.registration.RegistrationContext;
 import static Internship.Management.System.account.access.CredentialValidationResult.Status.*;
 
-/** SD03 credentials, access policy and Spring Security session establishment. */
+/** SD03 credential validation and access policy. Spring Security manages the HTTP session. */
 @Service
 public class LoginControl {
     private final AuthenticationManager authenticationManager;
     private IOrganizationManagement organizations;
-    private SessionAuthenticationStrategy sessionStrategy;
-    private HttpSessionSecurityContextRepository sessionContexts;
-
-    @Autowired
-    void configureSessions(SessionAuthenticationStrategy strategy, HttpSessionSecurityContextRepository contexts) {
-        sessionStrategy = strategy;
-        sessionContexts = contexts;
-    }
+    record RouteAccess(UserType role, AccessLevel level, boolean studentDiscovery) { }
 
     @Transactional(readOnly = true)
-    public Session login(String email, String password) {
-        var account = validateCredentials(email, password);
-        if (account.status() == INVALID_INPUT) {
-            throw new InvalidLoginInputException();
-        }
-        if (account.status() != VALID_CREDENTIALS
-                || !account.accountContext().emailVerified()
-                || !account.userId().equals(account.accountContext().userId())) {
-            throw new BadCredentialsException("Invalid credentials");
-        }
-        return createSession(account, determineAccessLevel(account.accountContext()));
-    }
-
-    static final class InvalidLoginInputException extends AuthenticationException {
-        InvalidLoginInputException() {
-            super("Enter a valid email address and password.");
-        }
-    }
-
-    // Only login may turn verified credentials and a server-selected access level into a session.
-    private Session createSession(CredentialValidationResult account, AccessLevel access) {
-        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request)
-                || request.getResponse() == null || request.getResponse().isCommitted()) {
-            throw new IllegalStateException("Login requires an active HTTP request and response");
-        }
-        var session = new Session(UUID.randomUUID(), account.userId(), access);
-        var authorities = new java.util.ArrayList<>(List.of(
-                new SimpleGrantedAuthority("ROLE_" + account.accountContext().userType().name()),
-                new SimpleGrantedAuthority(access.name())));
-        if (canDiscoverOffers(account.accountContext(), access)) {
-            authorities.add(new SimpleGrantedAuthority(SecurityConfig.STUDENT_DISCOVERY));
-        }
-        var authentication = UsernamePasswordAuthenticationToken.authenticated(session, null, authorities);
-        sessionStrategy.onAuthentication(authentication, request.getRequest(), request.getResponse());
-        var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authentication);
-        sessionContexts.saveContext(context, request.getRequest(), request.getResponse());
-        SecurityContextHolder.setContext(context);
-        return session;
+    public Optional<RouteAccess> routeAccess(AccountPrincipal principal) {
+        return accounts.findByIdentity(principal.getUserId().toString()).filter(User::getEmailVerified)
+                .map(User::getAccountContext)
+                .map(context -> {
+                    AccessLevel access = determineAccessLevel(context);
+                    return new RouteAccess(context.userType(), access, canDiscoverOffers(context, access));
+                });
     }
 
     private boolean canDiscoverOffers(AccountContext context, AccessLevel access) {
@@ -89,6 +43,13 @@ public class LoginControl {
                 && (context.organization() == null || context.organization() instanceof University)
                 && registration != null && registration.mode() == RegistrationContext.OrganizationMode.EXISTING_ORGANIZATION
                 && registration.organizationId() > 0;
+    }
+    @Autowired
+    private AccountRegistry accounts;
+
+    @Transactional(readOnly = true)
+    public AccessLevel accessFor(Principal principal) {
+        return determineAccessLevel(accounts.requireUser(principal).getAccountContext());
     }
     @Autowired(required=false)
     public void setOrganizationManagement(IOrganizationManagement organizations) {

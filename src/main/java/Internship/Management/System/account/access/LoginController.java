@@ -1,99 +1,48 @@
 package Internship.Management.System.account.access;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import Internship.Management.System.account.AccountRegistry;
+import Internship.Management.System.organization.Company;
+import Internship.Management.System.organization.University;
+import java.net.URI;
+import java.security.Principal;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import Internship.Management.System.account.UserType;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
 
-/** SD03 form entry point for M2's login view. */
-@Controller
+@RestController
 public class LoginController {
-    static final String LOGIN = "/accounts/login";
-    static final String DASHBOARD = "/accounts/dashboard";
-    static final String RESTRICTED = "/accounts/restricted";
-    static final String ADMINISTRATION = "/accounts/administration";
-    private final LoginControl loginControl;
+    private final AccountRegistry accounts;
+    private final LoginControl login;
 
-    public LoginController(LoginControl loginControl) {
-        this.loginControl = loginControl;
+    public LoginController(AccountRegistry accounts, LoginControl login) {
+        this.accounts = accounts;
+        this.login = login;
     }
 
-    @GetMapping(LOGIN)
-    public String showForm(HttpServletRequest request, Model model) {
-        model.addAttribute("loggedOut", request.getParameterMap().containsKey("logout"));
-        return "accounts/login";
+    @GetMapping({"/accounts/login", "/login"})
+    public ResponseEntity<Void> loginPage() {
+        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/accounts/login.html")).build();
     }
 
-    @PostMapping(path = LOGIN, consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
-    public String login(@RequestParam(name = "email", required = false) String email,
-                        @RequestParam(name = "password", required = false) String password,
-                        Model model, HttpServletResponse response) {
-        model.addAttribute("loggedOut", false);
-        Session session;
-        try {
-            session = loginControl.login(email, password);
-        } catch (LoginControl.InvalidLoginInputException invalid) {
-            response.setStatus(HttpStatus.BAD_REQUEST.value());
-            model.addAttribute("loginErrorCode", "INVALID_INPUT");
-            model.addAttribute("loginError", invalid.getMessage());
-            return "accounts/login";
-        } catch (BadCredentialsException invalid) {
-            response.setStatus(HttpStatus.UNAUTHORIZED.value());
-            model.addAttribute("loginErrorCode", "INVALID_CREDENTIALS");
-            model.addAttribute("loginError", "Invalid email or password.");
-            return "accounts/login";
-        }
-        String destination = switch (session.getAccess()) {
-            case FULL_ROLE_ACCESS -> DASHBOARD;
-            case RESTRICTED -> RESTRICTED;
-            case ADMINISTRATION -> ADMINISTRATION;
-            case ORGANIZATION_CREATION -> switch (userType(SecurityContextHolder.getContext().getAuthentication())) {
-                case COMPANY_ADMIN -> "/companies/new";
-                case UNIVERSITY_ADMIN -> "/universities/new";
-                default -> RESTRICTED;
-            };
+    @GetMapping("/api/auth/me")
+    @Transactional(readOnly = true)
+    public Session getSession(Principal principal) {
+        var user = accounts.requireUser(principal);
+        var context = user.getAccountContext();
+        Long organizationId = switch (context.organization()) {
+            case Company company -> company.getCompanyId();
+            case University university -> university.getUniversityId();
+            case null, default -> null;
         };
-        return "redirect:" + destination;
+        return new Session(user.getUserId(), user.getFirstName() + " " + user.getLastName(), user.getUserType(),
+                user.getAccountStatus(), user.getEmailVerified(), login.determineAccessLevel(context), organizationId);
     }
 
-    @GetMapping(DASHBOARD)
-    public String dashboard(Authentication authentication, Model model) {
-        return landing(authentication, model, "accounts/dashboard");
-    }
-
-    @GetMapping(RESTRICTED)
-    public String restricted(Authentication authentication, Model model) {
-        return landing(authentication, model, "accounts/restricted");
-    }
-
-    @GetMapping(ADMINISTRATION)
-    public String administration(Authentication authentication, Model model) {
-        return landing(authentication, model, "accounts/administration");
-    }
-
-    private String landing(Authentication authentication, Model model, String view) {
-        Session session = (Session) authentication.getPrincipal();
-        model.addAttribute("userType", userType(authentication));
-        model.addAttribute("accessLevel", session.getAccess());
-        model.addAttribute("userId", session.getUserId());
-        return view;
-    }
-
-    private UserType userType(Authentication authentication) {
-        for (UserType role : UserType.values()) {
-            if (authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_" + role.name()))) {
-                return role;
-            }
-        }
-        throw new IllegalStateException("IMS authentication requires a user type");
+    @GetMapping("/api/auth/csrf")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void csrf(CsrfToken token) {
+        token.getToken();
     }
 }

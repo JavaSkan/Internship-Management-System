@@ -1,6 +1,5 @@
-import { detailsLink, exampleData, feedback, livePageData, recordItem, setText, statusLabel } from "./page.js?v=preview-2";
-import { isPreview } from "./shell.js?v=preview-2";
-import { requestJson } from "./api.js?v=1";
+import { detailsLink, feedback, livePageData, recordItem, setText, statusLabel } from "./page.js?v=prototype-1";
+import { requestJson } from "./api.js?v=prototype-1";
 
 const base = "/api/internships";
 const params = new URLSearchParams(location.search);
@@ -10,7 +9,7 @@ const id = params.get("id");
 const eligibleOnly = params.get("eligibleOnly") === "true";
 const detailUrl = id ? base + "/" + encodeURIComponent(id) : null;
 
-const data = isPreview ? await exampleData() : await livePageData(() => {
+const data = await livePageData(() => {
     if (list) return requestJson(base + (eligibleOnly ? "?eligibleOnly=true" : ""));
     return detailUrl ? requestJson(detailUrl) : {};
 });
@@ -45,12 +44,12 @@ function renderDetails(details) {
         link.hidden = false;
         link.href = detailsLink("/applications/details.html", internship.applicationId, "").href;
     }
-    form.hidden = isPreview || !details.canCancel;
+    form.hidden = !details.canCancel;
 }
 
 if (data.internship) renderDetails(data);
 
-if (form && !isPreview && detailUrl) {
+if (form && detailUrl) {
     form.addEventListener("submit", async event => {
         event.preventDefault();
         const reason = new FormData(form).get("reason").trim();
@@ -62,6 +61,7 @@ if (form && !isPreview && detailUrl) {
         button.disabled = true;
         feedback("");
         try {
+            await requestJson("/api/auth/csrf");
             await requestJson(detailUrl + "/cancel", { method: "POST", body: { reason } });
             form.hidden = true;
             feedback("Internship cancelled.");

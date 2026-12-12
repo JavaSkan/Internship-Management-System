@@ -6,6 +6,7 @@ import Internship.Management.System.account.CompanyRecruiter;
 import Internship.Management.System.account.Student;
 import Internship.Management.System.offer.InternshipOffer;
 import Internship.Management.System.offer.OfferObserver;
+import Internship.Management.System.notification.INotificationManagement;
 
 import jakarta.persistence.*;
 
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 @Entity
 public class Company implements Organization {
@@ -85,6 +87,16 @@ public class Company implements Organization {
         return administrator;
     }
 
+    public boolean isAdmin(UUID accountId) {
+        return administrator != null && accountId.equals(administrator.getUserId());
+    }
+
+    void clearAdministratorForRemoval() {
+        CompanyAdmin previous = administrator;
+        administrator = null;
+        if (previous != null) previous.synchronizeCompanyAssignment(null);
+    }
+
     @Override
     public void assignAdministrator(Administrator administrator) {
         if (!(administrator instanceof CompanyAdmin companyAdmin)) {
@@ -92,7 +104,10 @@ public class Company implements Organization {
                     "Company administrator required.");
         }
 
+        CompanyAdmin previous = this.administrator;
         this.administrator = companyAdmin;
+        if (previous != null && previous != companyAdmin) previous.synchronizeCompanyAssignment(null);
+        companyAdmin.synchronizeCompanyAssignment(this);
     }
 
     public List<CompanyRecruiter> getRecruiters() {
@@ -117,9 +132,9 @@ public class Company implements Organization {
         followers.remove(student);
     }
 
-    public void notifyOfferPublished(InternshipOffer offer) {
+    public void notifyOfferPublished(InternshipOffer offer, INotificationManagement notifications) {
         for (OfferObserver observer : followers) {
-            observer.onOfferPublished(offer);
+            observer.onOfferPublished(offer, notifications);
         }
     }
 }

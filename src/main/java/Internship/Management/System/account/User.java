@@ -58,6 +58,11 @@ public abstract class User {
         registrationOrganizationId = context.organizationId();
     }
 
+    protected void recordEstablishedOrganization(long organizationId) {
+        registrationMode = RegistrationContext.OrganizationMode.EXISTING_ORGANIZATION;
+        registrationOrganizationId = organizationId;
+    }
+
     protected User() {
         // protected constructors are needed by JPA.
     }
@@ -119,6 +124,10 @@ public abstract class User {
         accountStatus = Objects.requireNonNull(status, "Account status is required");
     }
     public void markEmailVerified() { emailVerified = true; }
+    void disableForErasure() {
+        emailVerified = false;
+        accountStatus = AccountStatus.REJECTED;
+    }
     public ProfileData getPersonalData() { return new ProfileData(firstName, lastName, email, phoneNumber); }
     public AccountContext getAccountContext() {
         return new AccountContext(getUserType(), accountStatus, emailVerified, organizationContext(),

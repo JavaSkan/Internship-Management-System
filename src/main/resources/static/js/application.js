@@ -1,7 +1,6 @@
-import { addOption, detailsLink, exampleData, feedback, fillForm, livePageData, pendingAction, recordItem,
-    setText, statusLabel } from "./page.js?v=preview-2";
-import { isPreview, previewPath, previewRole } from "./shell.js?v=preview-2";
-import { requestJson } from "./api.js?v=1";
+import { addOption, detailsLink, feedback, fillForm, livePageData, recordItem,
+    setText, statusLabel } from "./page.js?v=prototype-1";
+import { requestJson } from "./api.js?v=prototype-1";
 
 const base = "/api/applications";
 const params = new URLSearchParams(location.search);
@@ -19,20 +18,19 @@ function request(url, options) {
     });
 }
 
-const data = isPreview ? await exampleData() : await livePageData(() => {
+const data = await livePageData(() => {
     if (list) return request(base + (params.get("acceptedOnly") === "true" ? "?acceptedOnly=true" : ""));
     if (form) return offerId ? request(base + "/form?offerId=" + encodeURIComponent(offerId)) : {};
     return detailUrl ? request(detailUrl) : {};
 });
 
 if (list) {
-    const role = data.userType || previewRole;
-    const university = role === "UNIVERSITY_ADMIN" || (isPreview && params.get("stage") === "university");
+    const role = data.userType;
+    const university = role === "UNIVERSITY_ADMIN";
     const recruiter = role === "COMPANY_RECRUITER";
     const empty = document.getElementById("empty");
     const acceptedOnly = params.get("acceptedOnly") === "true";
-    const applications = (data.applications || []).filter(application =>
-        !isPreview || !acceptedOnly || university || recruiter || application.status === "ACCEPTED");
+    const applications = data.applications || [];
     if (university) {
         setText("applications-heading", "University approvals");
         empty.textContent = "No applications are awaiting university approval.";
@@ -44,7 +42,7 @@ if (list) {
     }
     document.getElementById("browse-offers").hidden = university || recruiter;
     const filter = document.getElementById("application-filter");
-    filter.hidden = isPreview || data.userType !== "STUDENT";
+    filter.hidden = data.userType !== "STUDENT";
     if (acceptedOnly) {
         filter.href = "/applications/list.html";
         filter.textContent = "View all applications";
@@ -82,14 +80,13 @@ if (form && data.offer) {
     setText("offer-description", [data.offer.title, data.offer.companyName].filter(Boolean).join(" · "));
     for (const file of data.cvs || []) addOption(fields.cvId, file.id, file.fileName);
     for (const file of data.coverLetters || []) addOption(fields.coverLetterId, file.id, file.fileName);
-    fillForm({ cvId: data.currentCvId, ...data.formValues });
+    fillForm({ cvId: data.currentCvId,  });
     for (const file of data.documents || []) {
         const label = document.createElement("label");
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
         checkbox.name = "documentIds";
         checkbox.value = file.id;
-        checkbox.checked = (data.formValues?.documentIds || []).map(String).includes(String(file.id));
         label.append(checkbox, " " + file.fileName);
         document.getElementById("documents").append(label);
     }
@@ -116,7 +113,7 @@ if (form && data.offer) {
         perform(form.querySelector("button"), async () => {
             const result = await request(base, { method: "POST", body: payload });
             location.assign("/applications/details.html?id=" + result.id);
-        }, "Submission validated in the mock preview.");
+        });
     });
 }
 
@@ -127,7 +124,7 @@ if (decisionForm && data.application) {
     const reason = decisionForm.elements.reason;
     if (university) {
         const back = document.querySelector('a[href^="/applications/list.html"]');
-        back.href = previewPath("/applications/list.html?stage=university");
+        back.href = "/applications/list.html?stage=university";
         back.textContent = "Back to approvals";
         decision.options[1].value = "APPROVE";
         decision.options[1].textContent = "Approve application";
@@ -135,17 +132,16 @@ if (decisionForm && data.application) {
     setText("review-summary", [data.application.offerTitle, data.application.studentName,
         data.application.companyName, statusLabel(data.application.status)].filter(Boolean).join(" · "));
     document.getElementById("review-details").href = detailsLink("/applications/details.html", data.application.id, "").href;
-    fillForm(data.formValues);
     const reasonRequired = () => { reason.required = university && decision.value === "REJECT"; };
     decision.addEventListener("change", reasonRequired);
     reasonRequired();
-    decisionForm.hidden = !isPreview && !data.canReview;
+    decisionForm.hidden = !data.canReview;
     decisionForm.addEventListener("submit", event => {
         event.preventDefault();
         perform(decisionForm.querySelector("button"), async () => {
             await request(detailUrl + "/decision", { method: "POST", body: { decision: decision.value, reason: reason.value } });
             location.assign("/applications/details.html?id=" + encodeURIComponent(id));
-        }, "Decision validated in the mock preview.");
+        });
     });
 }
 
@@ -162,12 +158,9 @@ if (actions && data.application) {
         document.getElementById("student-profile").hidden = false;
     }
     for (const file of data.submittedDocuments || []) {
-        let title = file.fileName;
-        if (!isPreview) {
-            title = document.createElement("a");
-            title.href = detailUrl + "/documents/" + encodeURIComponent(file.id);
-            title.textContent = file.fileName;
-        }
+        const title = document.createElement("a");
+        title.href = detailUrl + "/documents/" + encodeURIComponent(file.id);
+        title.textContent = file.fileName;
         document.getElementById("documents").append(recordItem(title, [statusLabel(file.type)]));
     }
     if (data.canReview) {
@@ -176,10 +169,15 @@ if (actions && data.application) {
     }
     if (data.canConfirm) actions.append(applicationAction("Confirm acceptance", "confirm"));
     if (data.canWithdraw) actions.append(applicationAction("Withdraw application", "withdraw"));
+    if (data.application.status === "APPROVED") {
+        const internships = document.createElement("a");
+        internships.href = "/internships/list.html";
+        internships.textContent = "View approved internships";
+        actions.append(internships);
+    }
 }
 
 function applicationAction(label, path) {
-    if (isPreview) return pendingAction(label);
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = label;
@@ -193,14 +191,11 @@ function applicationAction(label, path) {
     return button;
 }
 
-async function perform(button, action, mockMessage) {
-    if (isPreview) {
-        feedback(mockMessage);
-        return;
-    }
+async function perform(button, action) {
     button.disabled = true;
     feedback("");
     try {
+        await requestJson("/api/auth/csrf");
         await action();
     } catch (error) {
         feedback(error.message);

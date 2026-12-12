@@ -36,7 +36,7 @@ public class OfferNotificationListener {
             if (company != null &&
                     event.companyId().equals(company.getCompanyId())) {
 
-                company.notifyOfferPublished(offer);
+                company.notifyOfferPublished(offer, notifications);
             }
         });
     }
@@ -47,7 +47,7 @@ public class OfferNotificationListener {
 
         for (var recipient : users.findAllById(event.recipientIds())) {
             notifications.notifyUser(
-                    recipient.getUserId(),
+                    recipient,
                     event.event(),
                     event.offerIds());
         }

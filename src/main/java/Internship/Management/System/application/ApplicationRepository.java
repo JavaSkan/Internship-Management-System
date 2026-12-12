@@ -21,6 +21,8 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     boolean existsByOfferIdAndStatus(long offerId, ApplicationStatus status);
     @Query("select count(a) > 0 from Application a join a.submittedDocuments d where key(d) = :documentId")
     boolean referencesDocument(long documentId);
+    @Query("select a.applicationId from Application a join a.submittedDocuments d where key(d) = :documentId")
+    List<Long> applicationIdsForDocument(long documentId);
 
     interface TransitionKey {
         UUID getStudentId();

@@ -6,16 +6,16 @@ import Internship.Management.System.account.User;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.ui.Model;
 import org.springframework.http.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.security.Principal;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.NoSuchElementException;
+import java.util.List;
+import java.util.Objects;
 
 @Controller
 @RequestMapping("/documents")
@@ -37,13 +37,7 @@ public class DocumentController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
 
-        User user = accountRegistry.findByEmail(principal.getName());
-
-        if (user == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        }
-
-        return user;
+        return accountRegistry.requireUser(principal);
     }
 
     private Student requireStudent(Principal principal) {
@@ -56,66 +50,52 @@ public class DocumentController {
         return student;
     }
 
-    @GetMapping
-    public String showDocuments(Principal principal, Model model) {
+    public record SavedDocument(Long id, String fileName, DocumentType type, boolean currentCv, boolean canDelete) { }
+
+    @GetMapping(produces = MediaType.TEXT_HTML_VALUE)
+    public String showDocuments() {
+        return "redirect:/documents/list.html";
+    }
+
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public List<SavedDocument> documents(Principal principal) {
         Student student = requireStudent(principal);
-
-        model.addAttribute(
-                "documents", documentControl.getMyDocuments(student));
-
-        model.addAttribute(
-                "currentCVId", documentControl.getCurrentCVId(student));
-
-        model.addAttribute("documentTypes", DocumentType.values());
-
-        return "documents/list";
+        Long current = documentControl.getCurrentCVId(student);
+        return documentControl.getMyDocuments(student).stream()
+                .map(file -> new SavedDocument(file.getDocumentId(), file.getFileName(), file.getType(),
+                        Objects.equals(file.getDocumentId(), current), !documentControl.isAttached(file.getDocumentId())))
+                .toList();
     }
 
     @PostMapping("/upload")
-    public String upload(
-            @RequestParam("file") MultipartFile file,
-            @RequestParam("type") DocumentType type,
-            Principal principal,
-            RedirectAttributes redirect) throws IOException {
-
-        try {
-            documentControl.uploadProfileDocument(
-                    requireStudent(principal), file, type);
-        } catch (IllegalArgumentException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
-        }
-
-        return "redirect:/documents";
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void upload(@RequestParam MultipartFile file, @RequestParam DocumentType type, Principal principal) throws IOException {
+        documentControl.uploadProfileDocument(requireStudent(principal), file, type);
     }
 
     @PostMapping("/{id}/select-cv")
-    public String selectCV(
-            @PathVariable("id") Long id,
-            Principal principal,
-            RedirectAttributes redirect) {
-
-        try {
-            documentControl.setCurrentCV(requireStudent(principal), id);
-        } catch (IllegalArgumentException | NoSuchElementException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
-        }
-
-        return "redirect:/documents";
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void selectCV(@PathVariable Long id, Principal principal) {
+        documentControl.setCurrentCV(requireStudent(principal), id);
     }
 
     @PostMapping("/{id}/delete")
-    public String deleteDocument(
-            @PathVariable("id") Long id,
-            Principal principal,
-            RedirectAttributes redirect) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteDocument(@PathVariable Long id, Principal principal) {
+        documentControl.deleteDocument(requireStudent(principal), id);
+    }
 
-        try {
-            documentControl.deleteDocument(requireStudent(principal), id);
-        } catch (IllegalArgumentException | NoSuchElementException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
-        }
-
-        return "redirect:/documents";
+    @ExceptionHandler({IllegalArgumentException.class, NoSuchElementException.class, IOException.class, SecurityException.class})
+    ResponseEntity<ProblemDetail> documentError(Exception failure) {
+        HttpStatus status = switch (failure) {
+            case NoSuchElementException ignored -> HttpStatus.NOT_FOUND;
+            case SecurityException ignored -> HttpStatus.FORBIDDEN;
+            case IOException ignored -> HttpStatus.SERVICE_UNAVAILABLE;
+            default -> HttpStatus.BAD_REQUEST;
+        };
+        String detail = failure instanceof IOException ? "Private document storage is unavailable." : failure.getMessage();
+        return ResponseEntity.status(status).body(ProblemDetail.forStatusAndDetail(status, detail));
     }
 
     private ResponseEntity<byte[]> pdfResponse(

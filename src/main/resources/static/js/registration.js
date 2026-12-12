@@ -1,5 +1,5 @@
-import { exampleData, feedback, fillForm } from "./page.js?v=preview-2";
-import { isPreview } from "./shell.js?v=preview-2";
+import { feedback } from "./page.js?v=prototype-1";
+import { requestJson } from "./api.js?v=prototype-1";
 
 const registrationUrl = "/api/registration";
 const form = document.getElementById("registration-form");
@@ -14,7 +14,6 @@ const organizationGuidance = document.getElementById("organization-guidance");
 const retryOrganizations = document.getElementById("retry-organizations");
 const errorList = document.getElementById("registration-errors");
 const passwordError = document.getElementById("password-error");
-const preview = await exampleData();
 let organizationRequest;
 
 function registrationMode() {
@@ -57,15 +56,12 @@ async function updateRoleFields(initialOrganization = "") {
     const request = new AbortController();
     organizationRequest = request;
     try {
-        let options = preview[directory];
-        if (!isPreview) {
             const response = await fetch(registrationUrl + "/" + directory, {
                 headers: { Accept: "application/json" },
                 signal: request.signal
             });
             if (!response.ok) throw new Error("Organization list unavailable");
-            options = await response.json();
-        }
+        const options = await response.json();
         if (request.signal.aborted) return;
         const choices = options.map(({ id, name }) => new Option(name, String(id)));
         organizationId.replaceChildren(new Option("Choose " + (company ? "a company" : "a university"), ""), ...choices);
@@ -119,7 +115,7 @@ function showResult(result) {
     title.textContent = sent ? "Check your inbox" : "Verification email could not be sent";
     document.getElementById("result-message").textContent = sent
         ? "Open the verification link within 24 hours to complete registration."
-        : "Your registration is pending. Request a new verification link using the same email address.";
+        : (result.errors?.[0] || "Your registration is pending. Request a new verification link using the same email address.");
     document.getElementById("resend-link").hidden = sent;
     password.value = "";
     form.hidden = true;
@@ -158,24 +154,8 @@ form.addEventListener("submit", async event => {
     for (const control of enabledControls) control.disabled = true;
     feedback("Sending verification email…");
     try {
-        if (isPreview) {
-            if (preview.registrationResult) showResult(preview.registrationResult);
-            else feedback("Could not load the mock registration data.");
-            return;
-        }
-        const response = await fetch(registrationUrl, {
-            method: "POST",
-            headers: { Accept: "application/json", "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-        });
-        if (response.status === 404 || response.status === 405) {
-            feedback("Registration is currently unavailable.");
-            return;
-        }
-        const result = await response.json();
-        if (!response.ok && !["VALIDATION_ERROR", "EMAIL_NOT_SENT"].includes(result.status)) {
-            throw new Error("Registration failed");
-        }
+        await requestJson("/api/auth/csrf");
+        const result = await requestJson(registrationUrl, { method: "POST", body: payload });
         showResult(result);
     } catch {
         feedback("We could not confirm your registration. Try again later.");
@@ -184,5 +164,4 @@ form.addEventListener("submit", async event => {
     }
 });
 
-fillForm(preview.formValues);
-await updateRoleFields(preview.formValues?.organizationId);
+await updateRoleFields();

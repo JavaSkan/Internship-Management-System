@@ -13,8 +13,10 @@ public class SuccessionRequest {
     @ManyToOne(optional=false,fetch=FetchType.LAZY)
     @JoinColumn(name="candidate_id",nullable=false) private UniversityAdmin candidate;
     // M3 University is not an entity yet; never silently discard this relationship.
-    @Transient private University university;
-    @Column(nullable=false) private Long universityId;
+    @ManyToOne(optional=false, fetch=FetchType.LAZY)
+    @JoinColumn(name="university_id", insertable=false, updatable=false)
+    private University university;
+    @Column(name="university_id", nullable=false) private Long universityId;
     @Enumerated(EnumType.STRING) @Column(nullable=false) private SuccessionStatus status;
     protected SuccessionRequest() { }
     public SuccessionRequest(UniversityAdmin candidate, University university) {
@@ -31,9 +33,12 @@ public class SuccessionRequest {
     public University getUniversity() { return university; }
     public Long getUniversityId() { return universityId; }
     public SuccessionStatus getStatus() { return status; }
-    @PrePersist @PreUpdate private void requireUniversityMapping() {
-        throw new UnsupportedOperationException("M3 University entity/relationship mapping is required to persist SuccessionRequest");
+    public void accept() { decide(SuccessionStatus.ACCEPTED); }
+    public void reject() { decide(SuccessionStatus.REJECTED); }
+
+    private void decide(SuccessionStatus decision) {
+        if (status != SuccessionStatus.PENDING) throw new IllegalStateException("The succession request is already decided.");
+        candidate.decideSuccession(decision);
+        status = decision;
     }
-    public void accept() { throw new UnsupportedOperationException("SD06 succession approval is not implemented"); }
-    public void reject() { throw new UnsupportedOperationException("SD06 succession rejection is not implemented"); }
 }

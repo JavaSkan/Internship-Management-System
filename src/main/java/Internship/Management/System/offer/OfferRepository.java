@@ -71,14 +71,14 @@ public interface OfferRepository
             join offer.company company
             where offer.status =
                 Internship.Management.System.offer.OfferStatus.OPEN
-              and (:keywordPattern is null
-                   or lower(offer.title) like lower(:keywordPattern) escape '!'
-                   or lower(offer.description) like lower(:keywordPattern) escape '!'
-                   or lower(offer.requirements) like lower(:keywordPattern) escape '!')
-              and (:internshipType is null
+              and (cast(:keywordPattern as String) is null
+                   or lower(offer.title) like lower(cast(:keywordPattern as String)) escape '!'
+                   or lower(offer.description) like lower(cast(:keywordPattern as String)) escape '!'
+                   or lower(offer.requirements) like lower(cast(:keywordPattern as String)) escape '!')
+              and (cast(:internshipType as String) is null
                    or offer.internshipType = :internshipType)
-              and (:location is null
-                   or lower(trim(offer.location)) = lower(:location))
+              and (cast(:location as String) is null
+                   or lower(trim(offer.location)) = lower(cast(:location as String)))
             """)
     List<InternshipOffer> findMatchingOpenOffers(
             @Param("keywordPattern") String keywordPattern,

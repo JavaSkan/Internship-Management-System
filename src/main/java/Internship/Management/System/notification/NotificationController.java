@@ -1,75 +1,89 @@
 package Internship.Management.System.notification;
 
-import Internship.Management.System.account.User;
+import Internship.Management.System.account.AccountRegistry;
+import java.net.URI;
+import java.security.Principal;
+import java.time.Instant;
 import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Controller;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.servlet.ModelAndView;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.NoSuchElementException;
 
-@Controller
+@RestController
 @RequestMapping("/notifications")
 public class NotificationController {
-    private static final String INBOX_VIEW = "notifications/list";
     private final INotificationManagement notifications;
+    private final AccountRegistry accounts;
 
-    public NotificationController(INotificationManagement notifications) {
+    public NotificationController(INotificationManagement notifications, AccountRegistry accounts) {
         this.notifications = notifications;
+        this.accounts = accounts;
+    }
+
+    public record BrowserNotification(Long id, String title, String message, Instant createdAt, boolean read,
+                                      Long applicationId, Long offerId) { }
+
+    @GetMapping("/data")
+    public List<BrowserNotification> data(Principal principal) {
+        return notifications.getUserNotifications(accounts.requireUser(principal)).stream()
+                .map(NotificationController::browserNotification).toList();
+    }
+
+    @GetMapping("/{id}/data")
+    public BrowserNotification message(@PathVariable Long id, Principal principal) {
+        accounts.requireUser(principal);
+        try {
+            return browserNotification(notifications.getNotificationDetails(id));
+        } catch (NoSuchElementException missing) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification not found.");
+        }
+    }
+
+    @PostMapping({"/{id}/remove", "/{id}/delete"})
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void remove(@PathVariable Long id, Principal principal) {
+        accounts.requireUser(principal);
+        try {
+            notifications.deleteNotification(id);
+        } catch (NoSuchElementException missing) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification not found.");
+        }
+    }
+
+    private static BrowserNotification browserNotification(Notification message) {
+        return new BrowserNotification(message.getNotificationId(), message.getTitle(), message.getMessage(),
+                message.getCreatedAt(), Boolean.TRUE.equals(message.getIsRead()), message.getApplicationId(), message.getOfferId());
     }
 
     @GetMapping
-    public ModelAndView inbox(@RequestAttribute(name = "authenticatedUser", required = false) User user) {
-        if (user == null) {
-            return inboxError(HttpStatus.UNAUTHORIZED, "Sign in to view your notifications.");
-        }
-        return new ModelAndView(INBOX_VIEW, "notifications", notifications.getUserNotifications(user));
+    ResponseEntity<Void> inbox() {
+        return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/notifications/list.html")).build();
     }
 
-    @GetMapping("/{id}")
-    public ModelAndView details(@PathVariable("id") Long id) {
-        return new ModelAndView("notifications/details", "notification", notifications.getNotificationDetails(id));
+    @GetMapping("/{id:[0-9]+}")
+    ResponseEntity<Void> details(@PathVariable long id) {
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create("/notifications/details.html?id=" + id)).build();
     }
 
-    @PostMapping("/{id}/delete")
-    public String delete(@PathVariable("id") Long id, RedirectAttributes redirect) {
-        notifications.deleteNotification(id);
-        redirect.addFlashAttribute("successMessage", "Notification deleted.");
-        return "redirect:/notifications";
-    }
-
-    @ExceptionHandler(NoSuchElementException.class)
-    ModelAndView notificationNotFound() {
-        return inboxError(HttpStatus.NOT_FOUND, "Notification not found.");
+    @ExceptionHandler(ResponseStatusException.class)
+    ResponseEntity<ProblemDetail> notificationError(ResponseStatusException error) {
+        return ResponseEntity.status(error.getStatusCode()).body(error.getBody());
     }
 
     @ExceptionHandler(SecurityException.class)
-    ModelAndView accessDenied() {
-        return inboxError(HttpStatus.FORBIDDEN, "You cannot access these notifications.");
-    }
-
-    @ExceptionHandler(NotificationAccessUnavailableException.class)
-    ModelAndView accessUnavailable() {
-        return inboxError(HttpStatus.SERVICE_UNAVAILABLE, "Notification access is temporarily unavailable.");
-    }
-
-    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    ModelAndView invalidIdentifier() {
-        return inboxError(HttpStatus.BAD_REQUEST, "Invalid notification identifier.");
-    }
-
-    private ModelAndView inboxError(HttpStatus status, String message) {
-        var view = new ModelAndView(INBOX_VIEW, "notifications", List.of());
-        view.addObject("errorMessage", message);
-        view.setStatus(status);
-        return view;
+    ResponseEntity<ProblemDetail> accessDenied() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "You cannot access these notifications."));
     }
 }

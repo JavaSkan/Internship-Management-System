@@ -4,6 +4,11 @@ import Internship.Management.System.account.Student;
 import Internship.Management.System.account.User;
 import Internship.Management.System.account.UserRepository;
 import Internship.Management.System.application.ApplicationControl;
+import Internship.Management.System.application.ApplicationPorts;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.context.annotation.Lazy;
 import Internship.Management.System.document.storage.DocumentStorage;
 
 import org.springframework.stereotype.Service;
@@ -21,20 +26,24 @@ import java.util.Set;
 import java.util.LinkedHashSet;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 @Service
-public class DocumentControl {
+public class DocumentControl implements ApplicationPorts.Documents {
 
     private final DocumentRepository documentRepository;
     private final DocumentStorage documentStorage;
     private final UserRepository userRepository;
     private final ApplicationControl applicationControl;
+    @jakarta.persistence.PersistenceContext
+    private EntityManager entities;
 
     public DocumentControl(
             DocumentRepository documentRepository,
             DocumentStorage documentStorage,
             UserRepository userRepository,
-            ApplicationControl applicationControl) {
+            @Lazy ApplicationControl applicationControl) {
 
         this.documentRepository = documentRepository;
         this.documentStorage = documentStorage;
@@ -134,6 +143,10 @@ public class DocumentControl {
                         managedStudent(student));
     }
 
+    public boolean isAttached(long documentId) {
+        return applicationControl.referencesDocument(documentId);
+    }
+
     public Document requireOwnedDocument(
             Student student, Long documentId) {
 
@@ -171,7 +184,7 @@ public class DocumentControl {
         Document document =
                 requireOwnedDocument(currentStudent, documentId);
 
-        if (document.isAttachedToApplication()) {
+        if (applicationControl.referencesDocument(document.getDocumentId())) {
             throw new IllegalArgumentException(
                     "This document is attached to an application.");
         }
@@ -263,9 +276,8 @@ public class DocumentControl {
         Set<Document> documents = new LinkedHashSet<>(
                 documentRepository.findByProfileOwner(currentStudent));
 
-        documents.addAll(
-                documentRepository.findDistinctByApplications_Student(
-                        currentStudent));
+        documents.addAll(documentRepository.findAllById(
+                applicationControl.studentSubmittedDocumentIds(currentStudent.getUserId())));
 
         return documents.stream()
                 .map(Document::getDocumentId)
@@ -294,7 +306,7 @@ public class DocumentControl {
                 throw new SecurityException("Document access denied.");
             }
 
-            if (document.isAttachedToApplication()) {
+            if (applicationControl.referencesDocument(document.getDocumentId())) {
                 throw new IllegalStateException(
                         "Submitted documents must be detached first.");
             }
@@ -308,5 +320,68 @@ public class DocumentControl {
 
         documentRepository.deleteAll(documents);
         documentRepository.flush();
+    }
+
+    @Override @Transactional(readOnly = true)
+    public List<ApplicationPorts.Document> profileDocuments(UUID studentId) {
+        return student(studentId).map(documentRepository::findByProfileOwner).orElseGet(List::of)
+                .stream().map(this::applicationDocument).toList();
+    }
+
+    @Override @Transactional(readOnly = true)
+    public Optional<Long> currentCvId(UUID studentId) {
+        return student(studentId).map(Student::getCV).map(Document::getDocumentId);
+    }
+
+    @Override @Transactional
+    public Optional<ApplicationPorts.Document> findForSubmission(long documentId) {
+        return Optional.ofNullable(entities.find(Document.class, documentId, LockModeType.PESSIMISTIC_WRITE))
+                .map(this::applicationDocument);
+    }
+
+    @Override public boolean validUpload(MultipartFile upload) {
+        try {
+            validatePdf(upload);
+            return true;
+        } catch (IOException | IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
+    @Override @Transactional(propagation = Propagation.MANDATORY)
+    public long storeForApplication(long applicationId, UUID studentId, DocumentType type, MultipartFile upload) {
+        try {
+            return storeApplicationDocument(upload, type).getDocumentId();
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
+    }
+
+    @Override @Transactional(readOnly = true)
+    public Optional<ApplicationPorts.Pdf> readSubmittedPdf(long applicationId, long documentId) {
+        return documentRepository.findById(documentId).map(document -> {
+            try {
+                DocumentContent content = readPdf(document);
+                return new ApplicationPorts.Pdf(content.fileName(), new ByteArrayResource(content.pdf()));
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+        });
+    }
+
+    @Override @Transactional(readOnly = true)
+    public Optional<ApplicationPorts.Document> describe(long documentId) {
+        return documentRepository.findById(documentId).map(this::applicationDocument);
+    }
+
+    private Optional<Student> student(UUID id) {
+        return userRepository.findById(id).filter(Student.class::isInstance).map(Student.class::cast);
+    }
+
+    private ApplicationPorts.Document applicationDocument(Document document) {
+        Student owner = document.getProfileOwner();
+        return new ApplicationPorts.Document(document.getDocumentId(), owner == null ? null : owner.getUserId(),
+                document.getType(), document.getFileName(), owner != null,
+                "application/pdf".equals(document.getMimeType()), document.getFileSize());
     }
 }

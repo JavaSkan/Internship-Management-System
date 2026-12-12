@@ -16,7 +16,8 @@ public class UniversityAdmin extends Administrator {
     private SuccessionStatus successionStatus;
     // Incumbent association only (0..1). Pending candidates use SuccessionRequest,
     // not this current-administrator relationship; M1 succession workflow is pending.
-    @Transient private University university;
+    @OneToOne(mappedBy = "administrator", fetch = FetchType.LAZY)
+    private University university;
 
     protected UniversityAdmin() { }
     public UniversityAdmin(ProfileData profile, String passwordHash, boolean emailVerified) {
@@ -37,11 +38,18 @@ public class UniversityAdmin extends Administrator {
     }
     @Override protected Organization organizationContext() { return university; }
     @Override protected SuccessionStatus successionContext() { return successionStatus; }
-    @Override protected void requirePersistenceMappings() {
-        if (university != null) throw unavailable("M3 university entity mapping required to persist administrator assignment");
+    public void synchronizeUniversityAssignment(University university) { this.university = university; }
+    public void decideSuccession(SuccessionStatus decision) {
+        if (successionStatus != SuccessionStatus.PENDING || decision == SuccessionStatus.PENDING || decision == null) {
+            throw new IllegalStateException("Only a pending succession candidate can be decided.");
+        }
+        successionStatus = decision;
+        setAccountStatus(decision == SuccessionStatus.ACCEPTED ? AccountStatus.ACTIVE : AccountStatus.REJECTED);
     }
     @Override protected University createOrganization(OrganizationPageData data) {
-        throw unavailable("M3 University product creation, administrator assignment and persistence");
+        University organization = new University(data.organizationData());
+        organization.assignAdministrator(this);
+        return organization;
     }
     public List<Student> viewStudents() { throw unavailable("M3 university membership retrieval"); }
     public List<Application> viewPendingApplications() { throw unavailable("M2 university review retrieval"); }

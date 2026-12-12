@@ -5,8 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Internship Management System</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js?v=preview-2"></script>
-    <script src="/js/main.js?v=preview-2" defer></script>
+    <script type="module" src="/js/shell.js?v=prototype-1"></script>
 </head>
 <body data-layout="public">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -16,15 +15,9 @@
             <h1>Internship Management System</h1>
             <p>Browse internship offers, follow applications, and manage placements in one workspace.</p>
             <div class="actions">
-                <a class="btn" href="/accounts/register.html">Create an account</a>
-                <a class="btn btn-secondary" href="/offers/list.html?state=populated&amp;role=STUDENT">Open role preview</a>
-                <a href="/frontend/workspace.html">Explore the walkthrough</a>
+                <a class="btn" id="home-sign-in" href="/accounts/login.html">Sign in</a>
+                <a class="btn btn-secondary" href="/accounts/register.html">Create an account</a>
             </div>
-        </section>
-        <section class="panel">
-            <h2>Backend connection</h2>
-            <button id="test-message" type="button">Test connection</button>
-            <p id="message" role="status" aria-live="polite"></p>
         </section>
     </main>
 </body>

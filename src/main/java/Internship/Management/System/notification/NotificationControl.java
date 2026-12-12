@@ -2,6 +2,10 @@ package Internship.Management.System.notification;
 
 import Internship.Management.System.account.AccountStatus;
 import Internship.Management.System.account.User;
+import Internship.Management.System.account.UserRepository;
+import Internship.Management.System.account.access.AccountPrincipal;
+import Internship.Management.System.application.ApplicationPorts;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,18 +17,30 @@ import java.util.Objects;
 import java.util.UUID;
 
 @Service
-public class NotificationControl implements INotificationManagement {
+public class NotificationControl implements INotificationManagement, ApplicationPorts.Notifications {
     private final NotificationRepository notifications;
+    private final UserRepository users;
 
-    NotificationControl(NotificationRepository notifications) {
+    NotificationControl(NotificationRepository notifications, UserRepository users) {
         this.notifications = notifications;
+        this.users = users;
+    }
+
+    @Override @Transactional
+    public void notifyUser(UUID recipient, ApplicationPorts.Event event, long applicationId, String reason) {
+        users.findById(recipient).filter(User::isActive)
+                .ifPresent(user -> save(user, NotificationEvent.valueOf(event.name()), reason, applicationId));
     }
 
     @Override
     @Transactional
     public void notifyUser(User recipient, NotificationEvent event, Object details) {
-        Message message = switch (event) {
-            case REQUEST_SUBMITTED -> new Message("New request", "A new request is awaiting your review.");
+        save(recipient, event, details, null);
+    }
+
+    private void save(User recipient, NotificationEvent event, Object details, Long applicationId) {
+        String message = switch (event) {
+            case REQUEST_SUBMITTED -> "A new request is awaiting your review.";
             case VERIFICATION_DECIDED -> {
                 String body = "Your institution recorded a decision on your verification request.";
                 if (details == AccountStatus.ACTIVE) {
@@ -32,30 +48,19 @@ public class NotificationControl implements INotificationManagement {
                 } else if (details == AccountStatus.REJECTED) {
                     body = "Your institution rejected your verification request.";
                 }
-                yield new Message("Institutional verification decided", body);
+                yield body;
             }
-            case SUCCESSION_REJECTED -> new Message("Succession request rejected",
-                    "Your request to become the university administrator was rejected.");
-            case TRANSFER_COMPLETED -> new Message("Administration transferred",
-                    "You are now the administrator of the organization.");
-            case OFFER_PUBLISHED -> new Message("New internship offer",
-                    "A company you follow published a new internship offer.");
-            case OFFER_ARCHIVED -> new Message("Internship offer archived",
-                    "An internship offer you applied for was archived and your application was cancelled.");
-            case APPLICATION_WITHDRAWN -> new Message("Application withdrawn",
-                    "An internship application you previously accepted was withdrawn.");
-            case ACCEPTED -> new Message("Application accepted",
-                    "The recruiter accepted your internship application.");
-            case REJECTED -> new Message("Application rejected",
-                    withReason("The recruiter rejected your internship application.", details));
-            case STUDENT_CONFIRMED -> new Message("Application confirmed by student",
-                    "A student confirmed an accepted internship application.");
-            case APPROVED -> new Message("Application approved by university",
-                    "The university approved an internship application and an internship was created.");
-            case UNIVERSITY_REJECTED -> new Message("Application rejected by university",
-                    withReason("The university rejected an internship application.", details));
-            case INTERNSHIP_CANCELLED -> new Message("Internship cancelled",
-                    withReason("An internship was cancelled.", details));
+            case SUCCESSION_REJECTED -> "Your request to become the university administrator was rejected.";
+            case TRANSFER_COMPLETED -> "You are now the administrator of the organization.";
+            case OFFER_PUBLISHED -> "A company you follow published a new internship offer.";
+            case OFFER_ARCHIVED -> "An internship offer you applied for was archived and your application was cancelled.";
+            case APPLICATION_WITHDRAWN -> "An internship application you previously accepted was withdrawn.";
+            case ACCEPTED -> "The recruiter accepted your internship application.";
+            case REJECTED -> withReason("The recruiter rejected your internship application.", details);
+            case STUDENT_CONFIRMED -> "A student confirmed an accepted internship application.";
+            case APPROVED -> "The university approved an internship application and an internship was created.";
+            case UNIVERSITY_REJECTED -> withReason("The university rejected an internship application.", details);
+            case INTERNSHIP_CANCELLED -> withReason("An internship was cancelled.", details);
             case OFFERS_REASSIGNED -> {
                 String body = "One or more internship offers were assigned to you.";
                 if (details instanceof Collection<?> offerIds && !offerIds.isEmpty()
@@ -64,14 +69,13 @@ public class NotificationControl implements INotificationManagement {
                     String offers = count == 1 ? " internship offer" : " internship offers";
                     body = "You have been assigned " + count + offers + ".";
                 }
-                yield new Message("Internship offers assigned", body);
+                yield body;
             }
-            case ACCOUNT_DELETION_EFFECT -> new Message("Records updated after account deletion",
-                    "An account deletion affected records relevant to you.");
-            case ORGANIZATION_CLOSED -> new Message("Organization closed",
-                    "An organization closure affected records relevant to you.");
+            case ACCOUNT_DELETION_EFFECT -> "An account deletion affected records relevant to you.";
+            case ORGANIZATION_CLOSED -> "An organization closure affected records relevant to you.";
         };
-        notifications.save(new Notification(recipient, message.title(), message.body()));
+        Long offerId = event == NotificationEvent.OFFER_PUBLISHED && details instanceof Long id ? id : null;
+        notifications.save(new Notification(recipient, event, message, applicationId, offerId));
     }
 
     @Override
@@ -113,8 +117,10 @@ public class NotificationControl implements INotificationManagement {
     }
 
     private UUID requireAuthenticatedUserId() {
-        // Wire IUserManagement here after M1 agrees the trusted current-user lookup.
-        throw new NotificationAccessUnavailableException();
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.isAuthenticated()
+                && authentication.getPrincipal() instanceof AccountPrincipal account) return account.getUserId();
+        throw new SecurityException("Sign in to view your notifications.");
     }
 
     private static String withReason(String message, Object details) {
@@ -124,6 +130,4 @@ public class NotificationControl implements INotificationManagement {
         return message;
     }
 
-    private record Message(String title, String body) {
-    }
 }

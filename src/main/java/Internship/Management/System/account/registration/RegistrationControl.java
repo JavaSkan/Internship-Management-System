@@ -64,8 +64,12 @@ public class RegistrationControl {
         }
         if (link==null) return new RegistrationResult(VALIDATION_ERROR,List.of("Email is already registered or awaiting verification"));
         // Transaction has committed before SMTP: a mail failure retains the pending request.
-        DeliveryResult delivery = email.sendVerificationEmail(data.email(),link);
-        return new RegistrationResult(delivery==DeliveryResult.SENT ? VERIFICATION_EMAIL_SENT : EMAIL_NOT_SENT,List.of());
+        try {
+            DeliveryResult delivery = email.sendVerificationEmail(data.email(),link);
+            return new RegistrationResult(delivery==DeliveryResult.SENT ? VERIFICATION_EMAIL_SENT : EMAIL_NOT_SENT,List.of());
+        } catch (SmtpEmailService.DeliveryFailure failure) {
+            return new RegistrationResult(EMAIL_NOT_SENT, List.of(failure.getMessage()));
+        }
     }
     public PendingRegistration storePendingRegistration(RegistrationData data, UserType type) {
         return registry.storePendingRegistration(data,type);

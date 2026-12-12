@@ -1,13 +1,10 @@
 package Internship.Management.System.document;
 
 import Internship.Management.System.account.Student;
-import Internship.Management.System.application.Application;
 
 import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
-import java.util.HashSet;
-import java.util.Set;
 
 @Entity
 public class Document {
@@ -29,9 +26,6 @@ public class Document {
     @ManyToOne
     @JoinColumn(name = "student_id")
     private Student profileOwner;
-
-    @ManyToMany(mappedBy = "submittedDocuments")
-    private Set<Application> applications = new HashSet<>();
 
     protected Document() {
     }
@@ -95,11 +89,4 @@ public class Document {
         return profileOwner != null;
     }
 
-    public boolean isAttachedToApplication() {
-        return !applications.isEmpty();
-    }
-
-    public Set<Application> getApplications() {
-        return Set.copyOf(applications);
-    }
 }

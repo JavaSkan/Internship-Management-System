@@ -1,3 +1,5 @@
+import { requestJson, signInPath } from "./api.js?v=prototype-1";
+
 const roles = {
     STUDENT: "Student",
     COMPANY_RECRUITER: "Company recruiter",
@@ -5,6 +7,7 @@ const roles = {
     UNIVERSITY_ADMIN: "University administrator"
 };
 
+const dashboard = { label: "Dashboard", path: "/accounts/dashboard.html", section: "dashboard" };
 const offers = { label: "Offers", path: "/offers/list.html", section: "offers" };
 const applications = { label: "Applications", path: "/applications/list.html", section: "applications" };
 const documents = { label: "Documents", path: "/documents/list.html", section: "documents" };
@@ -19,22 +22,6 @@ const roleNavigation = {
     COMPANY_ADMIN: [organization, members, offers],
     UNIVERSITY_ADMIN: [approvals, internships, members, organization]
 };
-
-const query = new URLSearchParams(location.search);
-const state = query.get("state");
-export const isPreview = query.has("state");
-const requestedRole = query.get("role");
-export const previewRole = isPreview
-    ? (Object.hasOwn(roles, requestedRole) ? requestedRole : query.get("stage") === "university" ? "UNIVERSITY_ADMIN" : "STUDENT")
-    : null;
-
-export function previewPath(path, role = previewRole) {
-    if (!isPreview) return path;
-    const url = new URL(path, location.origin);
-    if (!url.searchParams.has("state")) url.searchParams.set("state", state);
-    if (role) url.searchParams.set("role", role);
-    return url.pathname + url.search + url.hash;
-}
 
 function makeLink(path, label, className) {
     const link = document.createElement("a");
@@ -75,55 +62,20 @@ function themeToggle() {
     return button;
 }
 
-function addPreviewControls(main) {
-    const panel = document.createElement("div");
-    panel.className = "demo-banner";
-    const note = document.createElement("strong");
-    note.textContent = "Mock preview";
-    const roleField = document.createElement("label");
-    roleField.textContent = "Account type";
-    const picker = document.createElement("select");
-    for (const [role, label] of Object.entries(roles)) picker.add(new Option(label, role));
-    picker.value = previewRole;
-    picker.addEventListener("change", () => {
-        location.assign(previewPath(roleNavigation[picker.value][0].path, picker.value));
-    });
-    roleField.append(picker);
-    const fixtureField = document.createElement("label");
-    fixtureField.textContent = "Page state";
-    const fixtures = document.createElement("select");
-    for (const [value, label] of [["populated", "With data"], ["empty", "Empty"], ["load-error", "Load error"], ["error", "Action error"]]) {
-        fixtures.add(new Option(label, value));
-    }
-    fixtures.value = state;
-    fixtures.addEventListener("change", () => {
-        query.set("state", fixtures.value);
-        query.set("role", previewRole);
-        if (fixtures.value === "populated" && location.pathname === offers.path) {
-            for (const filter of ["q", "location", "mode"]) query.delete(filter);
-        }
-        location.search = query.toString();
-    });
-    fixtureField.append(fixtures);
-    panel.append(note, roleField, fixtureField);
-    main.before(panel);
-}
-
 function navigationFor(account) {
     if (!account) return [offers];
     if (account.accessLevel === "ORGANIZATION_CREATION") return [createOrganization];
-    if (account.accessLevel === "RESTRICTED") return account.userType === "STUDENT" ? [offers] : [];
+    if (account.accessLevel === "RESTRICTED") {
+        return account.userType === "STUDENT" && account.accountStatus === "PENDING" ? [offers] : [];
+    }
     if (account.accessLevel !== "FULL_ROLE_ACCESS" && account.accessLevel !== "ADMINISTRATION") return [];
     return roleNavigation[account.userType] || [];
 }
 
 async function loadSession() {
     try {
-        const response = await fetch("/api/auth/me", { headers: { Accept: "application/json" } });
-        if (response.ok && response.headers.get("Content-Type")?.includes("application/json")) {
-            const account = await response.json();
-            if (Object.hasOwn(roles, account.userType)) return account;
-        }
+        const account = await requestJson("/api/auth/me");
+        if (Object.hasOwn(roles, account.userType)) return account;
     } catch {
         // Feature data has its own loading and error states.
     }
@@ -131,6 +83,7 @@ async function loadSession() {
 }
 
 function currentSection() {
+    if (location.pathname === dashboard.path) return "dashboard";
     if (location.pathname === "/organizations/member-verification.html") return "members";
     return location.pathname.split("/")[1];
 }
@@ -142,23 +95,27 @@ function setupShell() {
         if (legacyHeader) legacyHeader.append(themeToggle());
         return;
     }
-    const main = document.getElementById("main-content");
+    const workspace = document.body.dataset.layout === "workspace";
     const row = document.createElement("div");
     row.className = "nav-inner shell-header";
     const actions = document.createElement("div");
     actions.className = "shell-actions";
     const toggle = themeToggle();
-    const signIn = makeLink("/accounts/login.html", "Sign in");
+    const signIn = makeLink(workspace ? signInPath() : "/accounts/login.html", "Sign in");
     actions.append(toggle, signIn);
-    row.append(makeLink("/index.html", "IMS", "wordmark"), actions);
+    const wordmark = makeLink("/index.html", "IMS", "wordmark");
+    row.append(wordmark, actions);
     header.append(row);
-    if (document.body.dataset.layout !== "workspace") {
+    if (!workspace) {
         if (location.pathname === "/accounts/login.html") signIn.remove();
-        if (isPreview) {
-            const note = document.createElement("p");
-            note.className = "public-demo-note";
-            note.textContent = "Mock preview. This page uses sample data.";
-            main.prepend(note);
+        const homeAction = document.getElementById("home-sign-in");
+        if (homeAction) {
+            loadSession().then(account => {
+                if (!account) return;
+                homeAction.href = signIn.href = dashboard.path;
+                homeAction.textContent = "Open dashboard";
+                signIn.textContent = dashboard.label;
+            });
         }
         return;
     }
@@ -167,15 +124,9 @@ function setupShell() {
     navigation.className = "workspace-nav";
     navigation.setAttribute("aria-label", "Main navigation");
     header.after(navigation);
-    if (isPreview) {
-        addPreviewControls(main);
-        for (const link of main.querySelectorAll('a[href^="/"]')) {
-            if (!link.hidden) link.href = previewPath(link.getAttribute("href"));
-        }
-    }
     function render(account, links) {
         navigation.replaceChildren(...links.map(({ path, label, section }) => {
-            const link = makeLink(previewPath(path), label);
+            const link = makeLink(path, label);
             if (section === currentSection()) {
                 if (new URL(link.href).pathname === location.pathname) link.setAttribute("aria-current", "page");
                 else link.dataset.active = "";
@@ -184,15 +135,16 @@ function setupShell() {
         }));
         document.body.classList.toggle("has-workspace-nav", links.length > 0);
         navigation.hidden = !links.length;
-        if (account) actions.replaceChildren(toggle,
-            makeLink(previewPath("/notifications/list.html"), "Notifications"),
-            makeLink(previewPath("/accounts/profile.html"), "Profile"));
+        if (account) {
+            wordmark.href = dashboard.path;
+            wordmark.setAttribute("aria-label", "IMS dashboard");
+            actions.replaceChildren(toggle,
+                makeLink("/notifications/list.html", "Notifications"),
+                makeLink("/accounts/profile.html", "Profile"));
+        }
     }
-    if (previewRole) render({ userType: previewRole }, roleNavigation[previewRole]);
-    else {
-        render(null, navigationFor(null));
-        loadSession().then(account => render(account, navigationFor(account)));
-    }
+    render(null, []);
+    loadSession().then(account => render(account, account ? [dashboard, ...navigationFor(account)] : []));
 }
 
 setupShell();

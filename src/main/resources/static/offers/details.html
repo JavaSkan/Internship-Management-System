@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Offer details | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js?v=preview-2"></script>
-    <script type="module" src="/js/offer.js?v=preview-2"></script>
+    <script type="module" src="/js/shell.js?v=prototype-1"></script>
+    <script type="module" src="/js/offer.js?v=prototype-1"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -20,9 +20,16 @@
             <dt>Location</dt><dd id="location">—</dd>
             <dt>Status</dt><dd id="status">—</dd>
             <dt>Description</dt><dd id="description">—</dd>
-            <dt>Application deadline</dt><dd id="deadline">—</dd>
+            <dt>Requirements</dt><dd id="requirements">—</dd>
+            <dt>Internship type</dt><dd id="internshipType">—</dd>
+            <dt>Start date</dt><dd id="startDate">—</dd>
+            <dt>End date</dt><dd id="endDate">—</dd>
         </dl>
-        <a data-record id="apply" hidden href="/applications/submit.html">Apply for this internship</a>
+        <div class="actions" data-record>
+            <a id="apply" hidden href="/applications/submit.html">Apply for this internship</a>
+            <a id="company-page" hidden href="/companies/details.html">View company</a>
+            <div class="actions" id="offer-actions" hidden></div>
+        </div>
         <a href="/offers/list.html">Back to offers</a>
     </main>
 </body>

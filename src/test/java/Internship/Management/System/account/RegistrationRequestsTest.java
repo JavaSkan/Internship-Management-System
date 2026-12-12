@@ -26,7 +26,7 @@ class RegistrationRequestsTest {
         protected void doRollback(DefaultTransactionStatus status) { rollbacks++; }
     }
     static final String HASH=PasswordEncoderFactories.createDelegatingPasswordEncoder().encode("secret");
-    final Company company=new Company(); final University university=new University();
+    final Company company=new Company(new Internship.Management.System.organization.OrganizationPageData("Company", null, null, null, null, null, null)); final University university=new University(new Internship.Management.System.organization.OrganizationPageData("University", null, null, null, null, null, null));
     final EntityManager entities=mock(EntityManager.class);
     final IOrganizationManagement organizations=mock(IOrganizationManagement.class);
     final INotificationManagement notifications=mock(INotificationManagement.class);
@@ -67,8 +67,8 @@ class RegistrationRequestsTest {
         link(pending(UserType.UNIVERSITY_ADMIN,false));
         assertEquals(VERIFICATION_SUCCESSFUL,control.verifyEmail("A".repeat(43)).status());
         var payloads=ArgumentCaptor.forClass(Object.class);
-        verify(notifications,times(2)).notifyUser(eq(universityReviewer),eq("REQUEST_SUBMITTED"),payloads.capture());
-        verify(notifications).notifyUser(eq(companyReviewer),eq("REQUEST_SUBMITTED"),payloads.capture());
+        verify(notifications,times(2)).notifyUser(eq(universityReviewer),eq(Internship.Management.System.notification.NotificationEvent.REQUEST_SUBMITTED),payloads.capture());
+        verify(notifications).notifyUser(eq(companyReviewer),eq(Internship.Management.System.notification.NotificationEvent.REQUEST_SUBMITTED),payloads.capture());
         assertEquals(3,payloads.getAllValues().size());
         for (Object payload:payloads.getAllValues()) {
             var details=assertInstanceOf(RequestSubmitted.class,payload);
@@ -84,8 +84,9 @@ class RegistrationRequestsTest {
         assertSame(candidate,request.getCandidate()); assertSame(university,request.getUniversity());
         assertEquals(SuccessionStatus.PENDING,request.getStatus()); assertEquals(1L,request.getUniversityId());
         assertNull(candidate.getUniversity()); assertEquals(AccountStatus.PENDING,candidate.getAccountStatus());
-        assertThrows(UnsupportedOperationException.class,request::accept);
-        assertThrows(UnsupportedOperationException.class,request::reject);
+        request.accept();
+        assertEquals(SuccessionStatus.ACCEPTED,request.getStatus());
+        assertThrows(IllegalStateException.class,request::reject);
     }
     @Test void unavailableNotificationRollsBackInsteadOfSilentlyDroppingTheRequest() {
         var token=link(pending(UserType.UNIVERSITY_ADMIN,true));

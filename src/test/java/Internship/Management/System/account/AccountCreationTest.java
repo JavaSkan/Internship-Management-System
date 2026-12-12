@@ -19,8 +19,8 @@ class AccountCreationTest {
     private final VerificationTokenRepository tokens = mock(VerificationTokenRepository.class);
     private final RegistrationOrganizations organizations = mock(RegistrationOrganizations.class);
     private final AccountRegistry registry = new AccountRegistry(users,mock(PendingRegistrationRepository.class),encoder,entities,tokens,organizations);
-    private final Company company = new Company();
-    private final University university = new University();
+    private final Company company = new Company(new Internship.Management.System.organization.OrganizationPageData("Company", null, null, null, null, null, null));
+    private final University university = new University(new Internship.Management.System.organization.OrganizationPageData("University", null, null, null, null, null, null));
 
     private PendingRegistration pending(UserType type, boolean existing) {
         return new PendingRegistration(new RegistrationData(type,"Ada","Lovelace","ADA@example.test",null,"123",
@@ -98,13 +98,14 @@ class AccountCreationTest {
         assertThrows(NullPointerException.class,()->registry.createAccount(pending(UserType.COMPANY_RECRUITER,true),UserType.COMPANY_RECRUITER));
         verifyNoInteractions(entities);
     }
-    @Test void realMembershipPersistenceGuardsRemainInForce() {
+    @Test void mappedMembershipsAllowRealAccountCreation() {
         when(organizations.findUniversity(42L)).thenReturn(university);
         when(organizations.findCompany(42L)).thenReturn(company);
-        doAnswer(call->{ ((User)call.getArgument(0)).requirePersistenceMappings(); return null; }).when(entities).persist(any(User.class));
-        assertThrows(UnsupportedOperationException.class,()->registry.createAccount(pending(UserType.STUDENT,true),UserType.STUDENT));
-        assertThrows(UnsupportedOperationException.class,()->registry.createAccount(pending(UserType.COMPANY_RECRUITER,true),UserType.COMPANY_RECRUITER));
-        verify(entities,never()).flush();
+        var student = (Student) registry.createAccount(pending(UserType.STUDENT, true), UserType.STUDENT);
+        var recruiter = (CompanyRecruiter) registry.createAccount(pending(UserType.COMPANY_RECRUITER, true), UserType.COMPANY_RECRUITER);
+        assertSame(university, student.getUniversity());
+        assertSame(company, recruiter.getCompany());
+        verify(entities,times(2)).flush();
     }
     @Test void databaseUniquenessFailureIsPropagatedInsteadOfReturningSuccess() {
         doThrow(new jakarta.persistence.PersistenceException("unique email constraint")).when(entities).flush();

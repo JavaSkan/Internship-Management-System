@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>My organization | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js?v=preview-2"></script>
-    <script type="module" src="/js/organization.js?v=reposts-1"></script>
+    <script type="module" src="/js/shell.js?v=prototype-1"></script>
+    <script type="module" src="/js/organization.js?v=prototype-1"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -14,17 +14,19 @@
     <main class="page-shell" id="main-content" data-required-record="organization" data-empty-message="">
         <h1>My organization</h1>
         <p id="feedback" role="status" hidden></p>
-        <p id="empty">There is no company or university page associated with your account.</p>
+        <p id="empty" hidden>There is no company or university page associated with your account.</p>
         <dl class="record-details" data-record>
             <dt>Organization</dt><dd id="name">—</dd>
             <dt>Type</dt><dd id="type">—</dd>
             <dt>About this organization</dt><dd id="description">—</dd>
         </dl>
-        <div class="actions">
-            <a class="btn btn-secondary" href="/organizations/form.html">Create organization</a>
+        <a id="create-organization" class="btn btn-secondary" href="/organizations/form.html" hidden>Create organization</a>
+        <div class="actions" data-record>
+            <a class="btn btn-secondary" href="/organizations/form.html?mode=edit">Edit organization</a>
             <a class="btn btn-secondary" href="/organizations/member-verification.html">Review member requests</a>
             <a class="btn btn-secondary" href="/organizations/succession.html">Administration transfer</a>
             <a id="manage-reposts" class="btn btn-secondary" href="/organizations/reposts.html" hidden>Manage university reposts</a>
+            <span id="close-organization"></span>
         </div>
     </main>
 </body>

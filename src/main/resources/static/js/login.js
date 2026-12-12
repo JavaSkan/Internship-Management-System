@@ -1,32 +1,28 @@
-import { requestJson } from "./api.js?v=access-1";
-import { exampleData, feedback, fillForm } from "./page.js?v=preview-2";
-import { isPreview } from "./shell.js?v=preview-2";
+import { requestJson } from "./api.js?v=prototype-1";
+import { feedback } from "./page.js?v=prototype-1";
 
 const form = document.getElementById("login-form");
 const submit = form.querySelector('button[type="submit"]');
+const query = new URLSearchParams(location.search);
 
-function destination({ accessLevel, userType }) {
-    if (accessLevel === "ORGANIZATION_CREATION") return "/organizations/form.html";
-    if (accessLevel === "ADMINISTRATION") return "/organizations/details.html";
-    if (accessLevel === "FULL_ROLE_ACCESS" && userType === "COMPANY_RECRUITER") return "/applications/list.html";
-    if (userType === "STUDENT") return "/offers/list.html";
-    return "/accounts/profile.html";
+function destination(account) {
+    const next = query.get("next");
+    const workspacePage = /^\/(accounts\/(dashboard|profile)|(?:applications|companies|documents|internships|notifications|offers|organizations)\/[a-z-]+)\.html(?:[?#]|$)/;
+    if (workspacePage.test(next ?? "")) return next;
+    return account.accessLevel === "ORGANIZATION_CREATION"
+        ? "/organizations/form.html" : "/accounts/dashboard.html";
 }
 
 form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (isPreview) {
-        feedback("Mock preview. Open the sign-in page without a preview state to use your account.");
-        return;
-    }
     submit.disabled = true;
     feedback("Signing in…");
     try {
         await requestJson("/api/auth/csrf");
         await requestJson("/api/auth/login", { method: "POST", body: new URLSearchParams(new FormData(form)) },
             { signIn: "Invalid email or password, or your email still needs verification." });
-        const session = await requestJson("/api/auth/me");
-        location.assign(destination(session));
+        const account = await requestJson("/api/auth/me");
+        location.replace(destination(account));
     } catch (error) {
         feedback(error.message);
         submit.disabled = false;
@@ -35,10 +31,14 @@ form.addEventListener("submit", async event => {
     }
 });
 
-if (isPreview) {
-    const data = await exampleData();
-    fillForm(data.formValues);
-} else if (new URLSearchParams(location.search).has("passwordChanged")) {
-    feedback("Password updated. Sign in with your new password.");
+if (query.has("passwordChanged")) feedback("Password updated. Sign in with your new password.");
+if (query.get("accountDeletion") === "DELETED") feedback("Your account has been deleted.");
+if (query.get("accountDeletion") === "PENDING") feedback("Your account is disabled while we finish deleting your files.");
+
+try {
+    const account = await requestJson("/api/auth/me");
+    location.replace(destination(account));
+} catch (error) {
+    if (error.status !== 401) feedback(error.message);
+    submit.disabled = false;
 }
-submit.disabled = false;

@@ -3,10 +3,11 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
     <title>Email verification | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js?v=preview-2"></script>
-    <script type="module" src="/js/account.js?v=preview-2"></script>
+    <script type="module" src="/js/shell.js?v=prototype-1"></script>
+    <script type="module" src="/js/account.js?v=prototype-1"></script>
 </head>
 <body data-layout="public">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -17,9 +18,10 @@
         <section class="panel">
             <h2 id="verification-title">Check your inbox</h2>
             <p id="verification-message">Open the link in your verification email.</p>
+            <button id="verify-email" type="button" hidden>Verify email</button>
             <a href="/accounts/login.html">Continue to sign in</a>
         </section>
-        <form class="panel form-grid" method="post" data-pending>
+        <form id="verification-resend" class="panel form-grid" method="dialog">
             <div class="field">
                 <label for="email">Registered email address</label>
                 <input id="email" name="email" type="email" required aria-describedby="email-error">

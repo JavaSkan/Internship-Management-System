@@ -364,6 +364,28 @@ public class ApplicationControl implements IApplicationManagement {
     @Transactional(readOnly = true)
     public boolean referencesDocument(long documentId) { return repository.referencesDocument(documentId); }
 
+    @Transactional(readOnly = true)
+    public boolean canViewSubmittedDocument(Internship.Management.System.account.User reviewer, long documentId) {
+        if (reviewer == null || !reviewer.isActive()) return false;
+        Account account = accounts().find(reviewer.getUserId()).orElse(null);
+        if (account == null || !account.active()) return false;
+        for (long applicationId : repository.applicationIdsForDocument(documentId)) {
+            try {
+                findAndAuthorize(account, applicationId);
+                return true;
+            } catch (ApplicationException denied) {
+                if (denied.kind() != FORBIDDEN && denied.kind() != NOT_FOUND) throw denied;
+            }
+        }
+        return false;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> studentSubmittedDocumentIds(UUID studentId) {
+        return repository.findByStudentIdOrderBySubmittedAtDesc(studentId).stream()
+                .flatMap(application -> application.getSubmittedDocuments().keySet().stream()).distinct().toList();
+    }
+
     @Override
     @Transactional
     public void cancelUnresolvedForArchivedOffer(long offerId) {
@@ -391,5 +413,10 @@ public class ApplicationControl implements IApplicationManagement {
     @Transactional
     public void detachClosedUniversity(long universityId) {
         repository.findByUniversityAtSubmissionId(universityId).forEach(Application::detachUniversity);
+    }
+
+    @Transactional
+    public List<Long> universityOfferIds(long universityId) {
+        return repository.findByUniversityAtSubmissionId(universityId).stream().map(Application::getOfferId).distinct().toList();
     }
 }

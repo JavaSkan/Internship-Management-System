@@ -97,7 +97,10 @@ public class University implements Organization {
                     "University administrator required.");
         }
 
+        UniversityAdmin previous = this.administrator;
         this.administrator = universityAdmin;
+        if (previous != null && previous != universityAdmin) previous.synchronizeUniversityAssignment(null);
+        universityAdmin.synchronizeUniversityAssignment(this);
     }
 
     public List<Student> getStudents() {
@@ -128,6 +131,11 @@ public class University implements Organization {
                         request.getStatus() == SuccessionStatus.PENDING)
                 .map(SuccessionRequest::getCandidate)
                 .toList();
+    }
+
+    public List<UniversityAdmin> getUnassignedCandidates() {
+        return successionRequests.stream().map(SuccessionRequest::getCandidate)
+                .filter(candidate -> candidate.getUniversity() == null).distinct().toList();
     }
 
     public void addOfferLink(InternshipOffer offer) {

@@ -17,5 +17,4 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
 
     List<Document> findByProfileOwner(Student student);
 
-    List<Document> findDistinctByApplications_Student(Student student);
 }

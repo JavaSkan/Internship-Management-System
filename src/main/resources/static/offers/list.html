@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Internship offers | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js?v=preview-2"></script>
-    <script type="module" src="/js/offer.js?v=preview-2"></script>
+    <script type="module" src="/js/shell.js?v=prototype-1"></script>
+    <script type="module" src="/js/offer.js?v=prototype-1"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -18,7 +18,7 @@
         <form class="panel search-panel" role="search" method="get" action="/offers/list.html">
             <div class="search-fields">
                 <div class="field">
-                    <label for="q">Title or company</label>
+                    <label for="q">Keyword</label>
                     <input id="q" type="search" name="q" aria-describedby="q-error">
                     <span class="field-error" id="q-error"></span>
                 </div>
@@ -28,9 +28,9 @@
                     <span class="field-error" id="location-error"></span>
                 </div>
                 <div id="work-mode-filter" class="field" hidden>
-                    <label for="mode">Work mode</label>
+                    <label for="mode">Internship type</label>
                     <select id="mode" name="mode" aria-describedby="mode-error" disabled>
-                        <option value="">All work modes</option>
+                        <option value="">All internship types</option>
                     </select>
                     <span class="field-error" id="mode-error"></span>
                 </div>
@@ -39,7 +39,18 @@
         </form>
         <h2 id="offers-heading">Open offers</h2>
         <p id="empty">No open offers found.</p>
-        <ul class="record-list" id="offers"></ul>
+        <ul class="record-list" id="offers" data-results></ul>
+        <form class="panel form-grid" id="offer-reassignment" method="dialog" hidden>
+            <h2>Reassign offers</h2>
+            <fieldset id="reassignment-offers">
+                <legend>Company offers</legend>
+            </fieldset>
+            <div class="field">
+                <label for="target-recruiter">Assign to</label>
+                <select id="target-recruiter" name="targetRecruiterId" required></select>
+            </div>
+            <div><button type="submit">Reassign selected offers</button></div>
+        </form>
     </main>
 </body>
 </html>

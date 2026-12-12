@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Member requests | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js?v=preview-2"></script>
-    <script type="module" src="/js/organization.js?v=preview-2"></script>
+    <script type="module" src="/js/shell.js?v=prototype-1"></script>
+    <script type="module" src="/js/organization.js?v=prototype-1"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -15,7 +15,12 @@
         <h1>Member requests</h1>
         <p id="feedback" role="status" hidden></p>
         <p id="empty">No pending requests.</p>
-        <ul class="record-list" id="members"></ul>
+        <ul class="record-list" id="members" data-results></ul>
+        <section id="directory-section" data-results hidden>
+            <h2>Organization members</h2>
+            <p id="directory-empty">No members.</p>
+            <ul class="record-list" id="member-directory"></ul>
+        </section>
         <a href="/organizations/details.html">Back to organization</a>
     </main>
 </body>

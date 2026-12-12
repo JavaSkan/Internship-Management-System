@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>My documents | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
-    <script type="module" src="/js/shell.js?v=preview-2"></script>
-    <script type="module" src="/js/document.js?v=preview-2"></script>
+    <script type="module" src="/js/shell.js?v=prototype-1"></script>
+    <script type="module" src="/js/document.js?v=prototype-1"></script>
 </head>
 <body data-layout="workspace">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -15,12 +15,13 @@
         <h1>My documents</h1>
         <p id="feedback" role="status" hidden></p>
         <h2>Upload a PDF</h2>
-        <form class="panel form-grid" method="post" data-pending>
+        <form class="panel form-grid" id="document-upload" method="dialog">
             <div class="field">
                 <label for="type">Document type</label>
                 <select id="type" name="type" required aria-describedby="type-error">
                     <option value="CV">CV</option>
-                    <option value="SUPPORTING">Supporting document</option>
+                    <option value="COVER_LETTER">Cover letter</option>
+                    <option value="SUPPORTING_DOCUMENT">Supporting document</option>
                 </select>
                 <span id="type-error" class="field-error"></span>
             </div>
@@ -29,11 +30,11 @@
                 <input id="file" name="file" type="file" accept="application/pdf,.pdf" required aria-describedby="file-error">
                 <span id="file-error" class="field-error"></span>
             </div>
-            <div><button type="submit">Upload document</button></div>
+            <div><button type="submit" disabled>Upload document</button></div>
         </form>
         <h2>Saved documents</h2>
         <p id="empty">You haven’t uploaded any documents yet.</p>
-        <ul class="record-list" id="documents"></ul>
+        <ul class="record-list" id="documents" data-results></ul>
     </main>
 </body>
 </html>

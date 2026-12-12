@@ -31,8 +31,16 @@ public class Application {
     private UUID studentId;
     @Column(name = "offer_id", nullable = false, updatable = false)
     private Long offerId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "offer_id", insertable = false, updatable = false)
+    private Internship.Management.System.offer.InternshipOffer offer;
     @Column(name = "university_at_submission_id")
     private Long universityAtSubmissionId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "university_at_submission_id", insertable = false, updatable = false)
+    private Internship.Management.System.organization.University universityAtSubmission;
+    @OneToOne(mappedBy = "application", fetch = FetchType.LAZY)
+    private Internship.Management.System.internship.Internship internship;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime submittedAt;
@@ -161,6 +169,7 @@ public class Application {
     public UUID getStudentId() { return studentId; }
     public Long getOfferId() { return offerId; }
     public Long getUniversityAtSubmissionId() { return universityAtSubmissionId; }
+    public Internship.Management.System.internship.Internship getInternship() { return internship; }
     public ApplicationStatus getStatus() { return status; }
     public boolean isFullyApproved() { return status == ApplicationStatus.APPROVED; }
     public LocalDateTime getSubmittedAt() { return submittedAt; }

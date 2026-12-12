@@ -1,55 +1,28 @@
 package Internship.Management.System.account.registration;
 
-import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.http.MediaType;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
+import java.net.URI;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-/** Public SD02 entry points. The email link opens a confirmation form before consuming a token. */
-@Controller
-@RequestMapping("/accounts/verify")
+/** An email link opens the static confirmation page without consuming its token. */
+@RestController
 public class VerificationController {
-    private static final String VIEW = "accounts/verification-result";
-    private final VerificationControl verification;
-
-    public VerificationController(VerificationControl verification) {
-        this.verification = verification;
+    @GetMapping("/accounts/verify")
+    public ResponseEntity<Void> openVerificationPage(@RequestParam(required = false) String token) {
+        return verificationPage(token);
     }
 
-    @GetMapping
-    public String showForm(@RequestParam(name = "token", required = false) String token,
-                           Model model, HttpServletResponse response) {
-        protectResponse(response);
-        if (token != null && token.matches("[A-Za-z0-9_-]{43}")) {
-            model.addAttribute("verificationToken", token);
-        }
-        return VIEW;
-    }
-
-    @PostMapping(consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
-    public String verify(@RequestParam(name = "token", required = false) String token,
-                         Model model, HttpServletResponse response) {
-        protectResponse(response);
-        model.addAttribute("verificationStatus", verification.verifyEmail(token).status());
-        return VIEW;
-    }
-
-    @PostMapping(value = "/resend", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
-    public String resend(@RequestParam(name = "email", required = false) String email,
-                         Model model, HttpServletResponse response) {
-        protectResponse(response);
-        verification.resendVerificationEmail(email);
-        // The public response must not reveal which addresses have pending registrations.
-        model.addAttribute("resendSubmitted", true);
-        return VIEW;
-    }
-
-    private void protectResponse(HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-store");
-        response.setHeader("Referrer-Policy", "no-referrer");
+    static ResponseEntity<Void> verificationPage(String token) {
+        String fragment = token != null && token.matches("[A-Za-z0-9_-]{43}")
+                ? "#token=" + token : "#status=INVALID_LINK";
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create("/accounts/verification-result.html" + fragment))
+                .cacheControl(CacheControl.noStore())
+                .header("Referrer-Policy", "no-referrer")
+                .build();
     }
 }

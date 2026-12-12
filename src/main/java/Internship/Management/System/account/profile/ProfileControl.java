@@ -3,7 +3,7 @@ package Internship.Management.System.account.profile;
 import Internship.Management.System.account.ProfileData;
 import Internship.Management.System.account.User;
 import Internship.Management.System.account.UserRepository;
-import Internship.Management.System.account.access.LoginControl;
+import Internship.Management.System.account.AccountRegistry;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.UUID;
@@ -17,17 +17,17 @@ public class ProfileControl {
     public record ProfileUpdate(String firstName, String lastName, String phoneNumber) { }
     public record PasswordChange(String currentPassword, String newPassword, String confirmation) { }
 
-    private final LoginControl login;
+    private final AccountRegistry accounts;
     private final UserRepository users;
 
-    public ProfileControl(LoginControl login, UserRepository users) {
-        this.login = login;
+    public ProfileControl(AccountRegistry accounts, UserRepository users) {
+        this.accounts = accounts;
         this.users = users;
     }
 
     @Transactional(readOnly = true)
     public ProfileData getProfile(Principal principal) {
-        return login.requireUser(principal).getPersonalData();
+        return accounts.requireUser(principal).getPersonalData();
     }
 
     @Transactional
@@ -53,15 +53,9 @@ public class ProfileControl {
     }
 
     private User lockUser(Principal principal) {
-        if (principal == null || principal.getName() == null) throw unauthenticated();
-        UUID id;
-        try {
-            id = UUID.fromString(principal.getName());
-        } catch (IllegalArgumentException invalidId) {
-            throw unauthenticated();
-        }
+        UUID id = accounts.requireUser(principal).getUserId();
         if (users.lockUser(id).isEmpty()) throw unauthenticated();
-        return login.requireUser(principal);
+        return accounts.requireUser(principal);
     }
 
     private static String requiredName(String value, String label) {

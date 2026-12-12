@@ -49,6 +49,7 @@ public class VerificationControl {
         if (link == null) return DeliveryResult.RESEND_NOT_AVAILABLE;
         // Delivery failure cannot roll back or erase the committed pending request.
         try { return emailService.sendVerificationEmail(canonical, link); }
+        catch (SmtpEmailService.DeliveryFailure failure) { throw failure; }
         catch (org.springframework.mail.MailException failure) { return DeliveryResult.NOT_SENT; }
     }
 
@@ -84,7 +85,7 @@ public class VerificationControl {
     }
     private void notifyRequest(User recipient, RequestSubmitted details) {
         if (notifications == null) throw new UnsupportedOperationException("M5 INotificationManagement is unavailable");
-        notifications.notifyUser(recipient, "REQUEST_SUBMITTED", details);
+        notifications.notifyUser(recipient, Internship.Management.System.notification.NotificationEvent.REQUEST_SUBMITTED, details);
     }
 
     public VerificationControl(AccountRegistry registry, VerificationTokenRepository tokens,

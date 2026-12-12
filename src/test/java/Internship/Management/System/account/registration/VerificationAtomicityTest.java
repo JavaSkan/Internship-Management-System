@@ -38,7 +38,7 @@ class VerificationAtomicityTest {
                 .setProperty("hibernate.hbm2ddl.auto","create-drop");
         for (Class<?> type:List.of(User.class,Administrator.class,Student.class,CompanyRecruiter.class,
                 CompanyAdmin.class,UniversityAdmin.class,PendingRegistration.class,VerificationToken.class,
-                InstitutionalReviewRequest.class,SuccessionRequest.class)) configuration.addAnnotatedClass(type);
+                InstitutionalReviewRequest.class,SuccessionRequest.class,Internship.Management.System.organization.Company.class, Internship.Management.System.organization.University.class, Internship.Management.System.document.Document.class, Internship.Management.System.application.Application.class, Internship.Management.System.internship.Internship.class, Internship.Management.System.offer.InternshipOffer.class)) configuration.addAnnotatedClass(type);
         factory=configuration.buildSessionFactory();
         var manager=new JpaTransactionManager(factory);
         transactions=new TransactionTemplate(manager);
@@ -46,11 +46,16 @@ class VerificationAtomicityTest {
         var repositories=new JpaRepositoryFactory(entities);
         var tokens=repositories.getRepository(VerificationTokenRepository.class);
         var organizations=mock(IOrganizationManagement.class);
-        var university = new University();
+        var university = new University(new Internship.Management.System.organization.OrganizationPageData("University", null, null, null, null, null, null));
         when(organizations.findUniversity(1L)).thenReturn(university);
         var incumbent = new UniversityAdmin(new ProfileData("Current", "Admin", "incumbent@example.test", null),
                 PasswordEncoderFactories.createDelegatingPasswordEncoder().encode("secret"), true, university);
         incumbent.setAccountStatus(AccountStatus.ACTIVE);
+        university.assignAdministrator(incumbent);
+        transactions.executeWithoutResult(status -> {
+            entities.persist(incumbent);
+            entities.persist(university);
+        });
         when(organizations.getUniversityAdministrator(1L)).thenReturn(incumbent);
         registry=new AccountRegistry(repositories.getRepository(UserRepository.class),
                 repositories.getRepository(PendingRegistrationRepository.class),
@@ -74,7 +79,7 @@ class VerificationAtomicityTest {
             entities.persist(registration);
         });
     }
-    private long countUsers() { return transactions.execute(status->entities.createQuery("select count(u) from User u",Long.class).getSingleResult()); }
+    private long countUsers() { return transactions.execute(status->entities.createQuery("select count(u) from User u where u.email = 'ada@example.test'",Long.class).getSingleResult()); }
     private boolean consumed() { return transactions.execute(status->entities.find(VerificationToken.class,RegistrationControl.digest(raw)).getConsumedAt()!=null); }
     @Test void concurrentRequestsProduceExactlyOneAccountAndConsumeOnce() throws Exception {
         seed(false);
@@ -190,7 +195,7 @@ class VerificationAtomicityTest {
         assertEquals(AccountStatus.PENDING,outcome.accountContext().accountStatus());
         assertEquals(CredentialValidationResult.Status.INVALID_CREDENTIALS,
                 transactions.execute(status -> login.validateCredentials("ada@example.test","wrong-secret")).status());
-        String accountHash=transactions.execute(status -> entities.createQuery("select u.passwordHash from User u",String.class).getSingleResult());
+        String accountHash=transactions.execute(status -> entities.createQuery("select u.passwordHash from User u where u.email = 'ada@example.test'",String.class).getSingleResult());
         assertEquals(hash,accountHash);
         assertNull(org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication());
     }

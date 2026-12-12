@@ -6,7 +6,7 @@ import Internship.Management.System.internship.Internship;
 import Internship.Management.System.offer.InternshipOffer;
 import Internship.Management.System.organization.*;
 import Internship.Management.System.notification.INotificationManagement;
-import Internship.Management.System.notification.INotificationManagement.OfferEvent;
+import Internship.Management.System.notification.NotificationEvent;
 import jakarta.persistence.*;
 import java.util.List;
 import Internship.Management.System.document.DocumentType;
@@ -32,7 +32,9 @@ public class Student extends User implements OfferObserver {
 
     // Other modules own document, application and follow data.
     @Transient private List<Document> profileDocuments = new ArrayList<>();
-    @Transient private Document currentCV;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "current_cv_id")
+    private Document currentCV;
     @Transient private List<Application> applications = new ArrayList<>();
     @Transient private List<Company> followedCompanies = new ArrayList<>();
 
@@ -61,8 +63,14 @@ public class Student extends User implements OfferObserver {
     public Document uploadProfileDocument(MultipartFile file, DocumentType type) { throw unavailable("M3 document upload"); }
     public List<Document> getMyDocuments() { throw unavailable("M3 document retrieval"); }
     public void deleteDocument(Document document) { throw unavailable("M3 document deletion"); }
-    public void setCurrentCV(Document document) { throw unavailable("M3 owned profile-CV validation"); }
-    public Document getCV() { throw unavailable("M3 current-CV retrieval"); }
+    public void setCurrentCV(Document document) {
+        if (document != null && (!document.isCV() || document.getProfileOwner() == null
+                || !getUserId().equals(document.getProfileOwner().getUserId()))) {
+            throw new IllegalArgumentException("Select one of your own CVs.");
+        }
+        currentCV = document;
+    }
+    public Document getCV() { return currentCV; }
     public List<InternshipOffer> browseOffers() { throw unavailable("M4 open-offer retrieval"); }
     public List<InternshipOffer> searchOffers(String keyword, Map<String, String> filters) { throw unavailable("M4 offer search"); }
     public Application apply(InternshipOffer offer, Document cv, Document coverLetter,
@@ -71,11 +79,13 @@ public class Student extends User implements OfferObserver {
     public void withdrawApplication(Application application) { throw unavailable("M2 application withdrawal"); }
     public List<Application> viewApplications() { throw unavailable("M2 application retrieval"); }
     public List<Internship> viewInternships() { throw unavailable("M5 internship retrieval"); }
-    public void follow(Company company) { throw unavailable("M5 company following"); }
-    public void unfollow(Company company) { throw unavailable("M5 company unfollowing"); }
+    public void follow(Company company) { company.addFollower(this); }
+    public void unfollow(Company company) { company.removeFollower(this); }
     public Document viewDocument(Long documentId) { throw unavailable("M3 authorized document access"); }
     @Override
     public void onOfferPublished(InternshipOffer offer, INotificationManagement notifications) {
-        notifications.notifyUser(getUserId(), OfferEvent.OFFER_PUBLISHED, List.of(offer.getOfferId()));
+        if (getEmailVerified() && getAccountStatus() != AccountStatus.REJECTED) {
+            notifications.notifyUser(this, NotificationEvent.OFFER_PUBLISHED, offer.getOfferId());
+        }
     }
 }

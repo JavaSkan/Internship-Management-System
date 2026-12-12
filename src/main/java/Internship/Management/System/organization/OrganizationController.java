@@ -3,38 +3,127 @@ package Internship.Management.System.organization;
 import Internship.Management.System.account.AccountRegistry;
 import Internship.Management.System.account.Administrator;
 import Internship.Management.System.account.User;
-import Internship.Management.System.account.CompanyAdmin;
 import Internship.Management.System.account.access.LoginControl;
 import Internship.Management.System.account.access.AccessLevel;
+import Internship.Management.System.account.AccountStatus;
+import Internship.Management.System.organization.succession.AdministrationTransferControl;
+import java.util.List;
+import java.util.UUID;
 
-import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.ui.Model;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 
 import java.security.Principal;
-import java.util.NoSuchElementException;
 
-@Controller
+@RestController
 @RequestMapping("/organizations")
 public class OrganizationController {
 
     private final OrganizationControl organizationControl;
     private final AccountRegistry accountRegistry;
     private final LoginControl loginControl;
+    private final InstitutionalVerificationControl verification;
+    private final AdministrationTransferControl transfer;
 
     public OrganizationController(
             OrganizationControl organizationControl,
             AccountRegistry accountRegistry,
-            LoginControl loginControl) {
+            LoginControl loginControl,
+            InstitutionalVerificationControl verification,
+            AdministrationTransferControl transfer) {
         this.organizationControl = organizationControl;
         this.accountRegistry = accountRegistry;
         this.loginControl = loginControl;
+        this.verification = verification;
+        this.transfer = transfer;
+    }
+
+    public record BrowserOrganization(String name, String type, String description) { }
+    public record Review(AccountStatus decision) { }
+    public record Transfer(AdministrationTransferControl.Action action) { }
+    public record Transferred(boolean transferred) { }
+    public record Closure(boolean closed) { }
+
+    @GetMapping("/data")
+    public java.util.Map<String, BrowserOrganization> organization(Principal principal) {
+        if (loginControl.accessFor(principal) == AccessLevel.ORGANIZATION_CREATION) return java.util.Map.of();
+        Administrator administrator = requireAdministrator(principal, AccessLevel.ADMINISTRATION);
+        return java.util.Map.of("organization", browserOrganization(
+                organizationControl.loadOwnPage(administrator, AccessLevel.ADMINISTRATION)));
+    }
+
+    @PostMapping(value = "/create", consumes = "application/json")
+    public BrowserOrganization create(@RequestBody OrganizationPageData data, Principal principal) {
+        return browserOrganization(organizationControl.createOrganization(
+                requireAdministrator(principal, AccessLevel.ORGANIZATION_CREATION), data, AccessLevel.ORGANIZATION_CREATION));
+    }
+
+    @PostMapping(value = "/edit", consumes = "application/json")
+    public BrowserOrganization edit(@RequestBody OrganizationPageData data, Principal principal) {
+        Administrator administrator = requireAdministrator(principal, AccessLevel.ADMINISTRATION);
+        OrganizationPageData current = organizationControl.loadOwnPage(administrator, AccessLevel.ADMINISTRATION).getPageData();
+        OrganizationPageData changes = new OrganizationPageData(data.name(), data.description(), current.address(),
+                current.email(), current.phoneNumber(), current.website(), current.industry());
+        return browserOrganization(organizationControl.editOrganizationPage(administrator, changes, AccessLevel.ADMINISTRATION));
+    }
+
+    @PostMapping(value = "/delete", consumes = "application/json")
+    public Closure close(@RequestBody Internship.Management.System.account.AccountController.Confirmation confirmation,
+                         Principal principal, HttpServletRequest request) {
+        if (!confirmation.confirmed()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Confirm organization closure.");
+        boolean closed = organizationControl.deleteOrganization(requireAdministrator(principal, AccessLevel.ADMINISTRATION),
+                AccessLevel.ADMINISTRATION);
+        if (closed && request.getSession(false) != null) request.getSession(false).invalidate();
+        return new Closure(closed);
+    }
+
+    @GetMapping("/member-requests")
+    public List<InstitutionalVerificationControl.PendingMember> memberRequests(Principal principal) {
+        return verification.getPendingRequests(principal);
+    }
+
+    @GetMapping("/members")
+    public List<InstitutionalVerificationControl.Member> members(Principal principal) {
+        return verification.getMembers(principal);
+    }
+
+    @PostMapping("/member-requests/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void decideMember(@PathVariable UUID id, @RequestBody Review review, Principal principal) {
+        verification.submitDecision(principal, id, review.decision());
+    }
+
+    @GetMapping("/successors")
+    public List<AdministrationTransferControl.Successor> successors(Principal principal) {
+        return transfer.getEligibleSuccessors(principal);
+    }
+
+    @PostMapping("/successors/{id}")
+    public Transferred decideSuccessor(@PathVariable UUID id, @RequestBody Transfer selection, Principal principal,
+                                       HttpServletRequest request) {
+        boolean transferred = transfer.submitAction(principal, id, selection.action());
+        if (transferred && request.getSession(false) != null) request.getSession(false).invalidate();
+        return new Transferred(transferred);
+    }
+
+    private static BrowserOrganization browserOrganization(Organization organization) {
+        OrganizationPageData data = organization.getPageData();
+        return new BrowserOrganization(data.name(), organization instanceof Company ? "Company" : "University", data.description());
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    ResponseEntity<ProblemDetail> organizationError(ResponseStatusException error) {
+        return ResponseEntity.status(error.getStatusCode()).body(error.getBody());
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<ProblemDetail> invalidOrganization(IllegalArgumentException error) {
+        return ResponseEntity.badRequest().body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, error.getMessage()));
     }
 
     private Administrator requireAdministrator(
@@ -44,14 +133,14 @@ public class OrganizationController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
 
-        User user = accountRegistry.findByEmail(principal.getName());
+        User user = accountRegistry.requireUser(principal);
 
         if (!(user instanceof Administrator administrator)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
 
         AccessLevel access =
-                loginControl.determineAccessLevel(administrator.getAccountContext());
+                loginControl.accessFor(principal);
 
         if (access != requiredAccess) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
@@ -61,134 +150,21 @@ public class OrganizationController {
     }
 
     @GetMapping("/create")
-    public String showCreationForm(Principal principal, Model model) {
-        Administrator administrator = requireAdministrator(
-                principal, AccessLevel.ORGANIZATION_CREATION);
-
-        model.addAttribute("company", administrator instanceof CompanyAdmin);
-
-        model.addAttribute("organizationData",
-                new OrganizationPageData("", "", "", "", "", "", ""));
-
-        return "organizations/form";
-    }
-
-    @PostMapping("/create")
-    public String submitCreationForm(
-            @ModelAttribute("organizationData") OrganizationPageData data,
-            Principal principal,
-            Model model) {
-
-        Administrator administrator = requireAdministrator(
-                principal, AccessLevel.ORGANIZATION_CREATION);
-
-        try {
-            organizationControl.createOrganization(
-                    administrator, data, AccessLevel.ORGANIZATION_CREATION);
-
-            return "redirect:/organizations/own";
-        } catch (IllegalArgumentException e) {
-            model.addAttribute("company", administrator instanceof CompanyAdmin);
-            model.addAttribute("error", e.getMessage());
-
-            return "organizations/form";
-        }
+    ResponseEntity<Void> creationPage() {
+        return redirect("/organizations/form.html");
     }
 
     @GetMapping("/own")
-    public String showOwnPage(Principal principal, Model model) {
-        Administrator administrator = requireAdministrator(
-                principal, AccessLevel.ADMINISTRATION);
-
-        try {
-            Organization organization = organizationControl.loadOwnPage(
-                    administrator, AccessLevel.ADMINISTRATION);
-
-            model.addAttribute("organizationData", organization.getPageData());
-            model.addAttribute("company", administrator instanceof CompanyAdmin);
-
-            return "organizations/details";
-        } catch (NoSuchElementException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
+    ResponseEntity<Void> ownPage() {
+        return redirect("/organizations/details.html");
     }
 
     @GetMapping("/edit")
-    public String showEditForm(Principal principal, Model model) {
-        Administrator administrator = requireAdministrator(
-                principal, AccessLevel.ADMINISTRATION);
-
-        try {
-            Organization organization = organizationControl.loadOwnPage(
-                    administrator, AccessLevel.ADMINISTRATION);
-
-            model.addAttribute("organizationData", organization.getPageData());
-            model.addAttribute("company", administrator instanceof CompanyAdmin);
-            model.addAttribute("editing", true);
-
-            return "organizations/form";
-        } catch (NoSuchElementException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
+    ResponseEntity<Void> editingPage() {
+        return redirect("/organizations/form.html?mode=edit");
     }
 
-    @PostMapping("/edit")
-    public String submitEditForm(
-            @ModelAttribute("organizationData") OrganizationPageData changes,
-            Principal principal,
-            Model model) {
-
-        Administrator administrator = requireAdministrator(
-                principal, AccessLevel.ADMINISTRATION);
-
-        try {
-            organizationControl.editOrganizationPage(
-                    administrator, changes, AccessLevel.ADMINISTRATION);
-
-            return "redirect:/organizations/own";
-        } catch (IllegalArgumentException e) {
-            model.addAttribute("company", administrator instanceof CompanyAdmin);
-            model.addAttribute("editing", true);
-            model.addAttribute("error", e.getMessage());
-
-            return "organizations/form";
-        } catch (NoSuchElementException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
-    }
-
-    @PostMapping("/delete")
-    public String deleteOrganization(
-            @RequestParam(name = "confirmed", defaultValue = "false")
-            boolean confirmed,
-            Principal principal,
-            HttpServletRequest request,
-            RedirectAttributes redirect) {
-
-        Administrator administrator = requireAdministrator(
-                principal, AccessLevel.ADMINISTRATION);
-
-        if (!confirmed) {
-            redirect.addFlashAttribute(
-                    "error", "Confirm organization closure.");
-
-            return "redirect:/organizations/own";
-        }
-
-        try {
-            organizationControl.deleteOrganization(
-                    administrator, AccessLevel.ADMINISTRATION);
-        } catch (IllegalStateException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
-            return "redirect:/organizations/own";
-        }
-
-        HttpSession session = request.getSession(false);
-
-        if (session != null) {
-            session.invalidate();
-        }
-
-        return "redirect:/login";
+    private static ResponseEntity<Void> redirect(String path) {
+        return ResponseEntity.status(HttpStatus.FOUND).location(java.net.URI.create(path)).build();
     }
 }

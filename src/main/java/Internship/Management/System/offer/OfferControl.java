@@ -7,8 +7,9 @@ import Internship.Management.System.account.Student;
 import Internship.Management.System.account.User;
 import Internship.Management.System.account.UserRepository;
 import Internship.Management.System.application.IApplicationManagement;
+import Internship.Management.System.application.ApplicationPorts;
 import Internship.Management.System.internship.InternshipType;
-import Internship.Management.System.notification.INotificationManagement.OfferEvent;
+import Internship.Management.System.notification.NotificationEvent;
 import Internship.Management.System.organization.Company;
 import Internship.Management.System.organization.CompanyRepository;
 import Internship.Management.System.organization.UniversityRepository;
@@ -29,7 +30,7 @@ import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
-public class OfferControl implements IOfferManagement {
+public class OfferControl implements IOfferManagement, ApplicationPorts.Offers {
 
     private final OfferRepository offers;
     private final UserRepository users;
@@ -57,6 +58,26 @@ public class OfferControl implements IOfferManagement {
     @Override
     public boolean canPublishOffer(Principal caller) {
         return eligibleRecruiter(caller).isPresent();
+    }
+
+    @Override public Optional<ApplicationPorts.Offer> find(long id) {
+        return offers.findById(id).map(this::applicationOffer);
+    }
+
+    @Override @Transactional
+    public Optional<ApplicationPorts.Offer> findForUpdate(long id) {
+        return offers.findForUpdate(id).map(this::applicationOffer);
+    }
+
+    @Override public List<Long> assignedOfferIds(UUID recruiterId) {
+        return offers.findByAssignedRecruiter_UserId(recruiterId).stream().map(InternshipOffer::getOfferId).toList();
+    }
+
+    private ApplicationPorts.Offer applicationOffer(InternshipOffer offer) {
+        Company company = offer.getCompany();
+        return new ApplicationPorts.Offer(offer.getOfferId(), offer.isOpen() && company != null,
+                assignedRecruiterId(offer), offer.getTitle(), company == null ? null : company.getName(),
+                offer.getStartDate(), offer.getEndDate());
     }
 
     @Override
@@ -236,7 +257,7 @@ public class OfferControl implements IOfferManagement {
 
         if (!recipients.isEmpty()) {
             events.publishEvent(new OfferNotification(
-                    OfferEvent.OFFER_ARCHIVED,
+                    NotificationEvent.OFFER_ARCHIVED,
                     Set.copyOf(recipients),
                     List.of(offerId)));
         }
@@ -319,7 +340,7 @@ public class OfferControl implements IOfferManagement {
         }
 
         events.publishEvent(new OfferNotification(
-                OfferEvent.OFFERS_REASSIGNED,
+                NotificationEvent.OFFERS_REASSIGNED,
                 Set.of(targetRecruiterId),
                 List.copyOf(offerIds)));
 
@@ -569,6 +590,7 @@ public class OfferControl implements IOfferManagement {
         if (caller == null || caller.getName() == null) {
             return Optional.empty();
         }
+        if (caller.getName().contains("@")) return users.findByEmailIgnoreCase(caller.getName());
 
         UUID userId;
 

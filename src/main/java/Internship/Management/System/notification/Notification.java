@@ -11,7 +11,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-import java.time.LocalDateTime;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import java.time.Instant;
 import java.util.Objects;
 
 @Entity
@@ -21,17 +23,19 @@ public class Notification {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long notificationId;
 
-    @Column(nullable = false, columnDefinition = "text")
-    private String title;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "event_type", nullable = false)
+    private NotificationEvent event;
 
     @Column(nullable = false, columnDefinition = "text")
     private String message;
 
     @Column(nullable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
-    @Column(nullable = false)
-    private Boolean isRead;
+    private Instant readAt;
+    private Long applicationId;
+    private Long offerId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "recipient_id", nullable = false)
@@ -40,12 +44,13 @@ public class Notification {
     protected Notification() {
     }
 
-    Notification(User recipient, String title, String message) {
+    Notification(User recipient, NotificationEvent event, String message, Long applicationId, Long offerId) {
         this.recipient = Objects.requireNonNull(recipient, "recipient");
-        this.title = Objects.requireNonNull(title, "title");
+        this.event = Objects.requireNonNull(event, "event");
         this.message = Objects.requireNonNull(message, "message");
-        this.createdAt = LocalDateTime.now();
-        this.isRead = false;
+        this.createdAt = Instant.now();
+        this.applicationId = applicationId;
+        this.offerId = offerId;
     }
 
     public Long getNotificationId() {
@@ -53,23 +58,31 @@ public class Notification {
     }
 
     public String getTitle() {
-        return title;
+        return event.title();
     }
 
     public String getMessage() {
         return message;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public Instant getCreatedAt() {
         return createdAt;
     }
 
+    Long getApplicationId() {
+        return applicationId;
+    }
+
+    Long getOfferId() {
+        return offerId;
+    }
+
     public Boolean getIsRead() {
-        return isRead;
+        return readAt != null;
     }
 
     public void markAsRead() {
-        isRead = true;
+        if (readAt == null) readAt = Instant.now();
     }
 
     public Notification getDetails() {

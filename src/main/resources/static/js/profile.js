@@ -1,11 +1,9 @@
-import { requestJson } from "./api.js?v=access-1";
-import { exampleData, feedback, fillForm, livePageData } from "./page.js?v=preview-2";
-import { isPreview } from "./shell.js?v=preview-2";
+import { requestJson } from "./api.js?v=prototype-1";
+import { feedback, fillForm, livePageData, unavailableAction } from "./page.js?v=prototype-1";
 
 const profileForm = document.getElementById("profile-form");
 const passwordForm = document.getElementById("password-form");
 const signOut = document.getElementById("sign-out");
-
 async function submit(control, message, action) {
     control.disabled = true;
     feedback(message);
@@ -21,10 +19,6 @@ async function submit(control, message, action) {
 
 profileForm.addEventListener("submit", event => {
     event.preventDefault();
-    if (isPreview) {
-        feedback("Mock preview. Profile changes are available on the live page.");
-        return;
-    }
     const { firstName, lastName, phoneNumber } = Object.fromEntries(new FormData(profileForm));
     submit(profileForm.querySelector('button[type="submit"]'), "Saving profile…", async () => {
         const profile = await requestJson("/api/profile", { method: "POST", body: { firstName, lastName, phoneNumber } });
@@ -48,9 +42,10 @@ signOut.addEventListener("click", () => submit(signOut, "Signing out…", async 
     location.assign("/accounts/login.html");
 }));
 
-const data = isPreview ? await exampleData() : await livePageData(async () => ({ profile: await requestJson("/api/profile") }));
+const data = await livePageData(async () => ({ profile: await requestJson("/api/profile") }));
 if (data.profile) {
     fillForm(data.profile);
-    passwordForm.hidden = isPreview;
-    signOut.hidden = isPreview;
+    passwordForm.hidden = false;
+    signOut.hidden = false;
+    signOut.after(unavailableAction("Delete account", "M1"));
 }

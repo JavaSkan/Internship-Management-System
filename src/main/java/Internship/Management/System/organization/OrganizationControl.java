@@ -2,20 +2,21 @@ package Internship.Management.System.organization;
 
 import Internship.Management.System.account.Administrator;
 import Internship.Management.System.account.AccountControl;
-import Internship.Management.System.account.AccountRegistry;
+import Internship.Management.System.account.UserRepository;
 import Internship.Management.System.account.User;
 import Internship.Management.System.account.access.AccessLevel;
 import Internship.Management.System.application.ApplicationControl;
 import Internship.Management.System.offer.OfferControl;
 import Internship.Management.System.internship.InternshipControl;
-import Internship.Management.System.notification.NotificationControl;
+import Internship.Management.System.notification.INotificationManagement;
+import Internship.Management.System.notification.NotificationEvent;
+import Internship.Management.System.organization.succession.SuccessionRequestRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.Set;
 import java.util.LinkedHashSet;
 import java.util.NoSuchElementException;
@@ -25,28 +26,31 @@ public class OrganizationControl {
 
     private final OrganizationDirectory organizationDirectory;
     private final AccountControl accountControl;
-    private final AccountRegistry accountRegistry;
+    private final UserRepository users;
     private final ApplicationControl applicationControl;
     private final OfferControl offerControl;
     private final InternshipControl internshipControl;
-    private final NotificationControl notificationControl;
+    private final INotificationManagement notificationControl;
+    private final SuccessionRequestRepository succession;
 
     public OrganizationControl(
             OrganizationDirectory organizationDirectory,
             AccountControl accountControl,
-            AccountRegistry accountRegistry,
+            UserRepository users,
             ApplicationControl applicationControl,
             OfferControl offerControl,
             InternshipControl internshipControl,
-            NotificationControl notificationControl) {
+            INotificationManagement notificationControl,
+            SuccessionRequestRepository succession) {
 
         this.organizationDirectory = organizationDirectory;
         this.accountControl = accountControl;
-        this.accountRegistry = accountRegistry;
+        this.users = users;
         this.applicationControl = applicationControl;
         this.offerControl = offerControl;
         this.internshipControl = internshipControl;
         this.notificationControl = notificationControl;
+        this.succession = succession;
     }
 
     private void validateData(OrganizationPageData data) {
@@ -76,9 +80,12 @@ public class OrganizationControl {
                     "Organization name is already in use.");
         }
 
-        Organization organization = administrator.createOrganizationPage(data);
-
-        return organizationDirectory.save(organization);
+        Administrator incumbent = (Administrator) users.findById(administrator.getUserId()).orElseThrow();
+        Organization organization = incumbent.createOrganizationPage(new Internship.Management.System.account.OrganizationPageData(
+                data.name(), data.description(), data.industry(), data.address(), data.email(), data.phoneNumber(), data.website()));
+        Organization saved = organizationDirectory.save(organization);
+        incumbent.completeOrganizationCreation(saved);
+        return saved;
     }
 
     public Organization loadOwnPage(
@@ -116,73 +123,55 @@ public class OrganizationControl {
         return organizationDirectory.save(organization);
     }
 
-    private void authorizeOrganizationClosure(Organization organization) {
-        if (internshipControl.hasOngoingInternships(organization)) {
-            throw new IllegalStateException(
-                    "Organization has ongoing internships.");
-        }
-    }
-
-    private void deleteOrganizationDataAndLinks(Organization organization) {
-        internshipControl.cancelFutureInternships(organization);
-        offerControl.closeOffersAndRemoveReposts(organization);
-        applicationControl.withdrawDepartingApplications(organization);
-        applicationControl.detachRetainedReferences(organization);
-    }
-
-    private void eraseAccountsAndPersonalData(Organization organization) {
-        Set<User> accounts = new LinkedHashSet<>();
-
-        if (organization instanceof Company company) {
-            accounts.addAll(company.getRecruiters());
-        }
-
-        if (organization instanceof University university) {
-            accounts.addAll(university.getStudents());
-            accounts.addAll(university.getPendingCandidates());
-        }
-
-        accounts.addAll(accountRegistry.findPendingMembers(organization));
-
-        accounts.remove(organization.getAdministrator());
-        accounts.add(organization.getAdministrator());
-
-        for (User account : accounts) {
-            accountControl.prepareAccountDeletion(account);
-        }
-
-        for (User account : accounts) {
-            accountControl.deleteAccount(account);
-        }
-    }
-
     @Transactional
-    public void deleteOrganization(
-            Administrator administrator, AccessLevel access) {
-
+    public boolean deleteOrganization(Administrator administrator, AccessLevel access) {
+        accountControl.requireErasureAvailable();
         Organization organization = loadOwnPage(administrator, access);
+        List<Long> companyOfferIds = organization instanceof Company company
+                ? company.getOffers().stream().map(offer -> offer.getOfferId()).toList() : List.of();
+        boolean ongoing = organization instanceof University university
+                ? internshipControl.hasOngoingInternshipsForUniversity(university.getUniversityId())
+                : internshipControl.hasOngoingInternshipsForOffers(companyOfferIds);
+        if (ongoing) throw new IllegalStateException("Resolve ongoing internships before closing this organization.");
 
-        authorizeOrganizationClosure(organization);
+        Set<User> members = new LinkedHashSet<>();
+        if (organization instanceof Company company) {
+            members.addAll(company.getRecruiters());
+        } else if (organization instanceof University university) {
+            members.addAll(university.getStudents());
+            members.addAll(university.getUnassignedCandidates());
+            internshipControl.cancelFutureInternshipsForUniversityClosure(university.getUniversityId());
+        }
+        members.remove(organization.getAdministrator());
+        boolean waitingForFiles = false;
+        for (User member : members) {
+            if (accountControl.prepareAccountDeletion(member, false)) accountControl.deleteAccount(member);
+            else waitingForFiles = true;
+        }
+        if (waitingForFiles) return false;
 
-        List<User> recipients = List.copyOf(
-                notificationControl.getAffectedRecipients(organization));
+        Set<UUID> recipients = new LinkedHashSet<>();
+        if (organization instanceof Company company) {
+            internshipControl.cancelFutureInternshipsForCompanyClosure(companyOfferIds);
+            recipients.addAll(offerControl.removeCompanyOffers(company.getCompanyId()));
+        } else if (organization instanceof University university) {
+            for (long offerId : applicationControl.universityOfferIds(university.getUniversityId())) {
+                offerControl.find(offerId).map(offer -> offer.recruiterId()).ifPresent(recipients::add);
+            }
+            offerControl.removeUniversityReposts(university.getUniversityId());
+            applicationControl.detachClosedUniversity(university.getUniversityId());
+            succession.deleteAllByUniversityId(university.getUniversityId());
+        }
 
-        deleteOrganizationDataAndLinks(organization);
-        eraseAccountsAndPersonalData(organization);
-
+        Administrator incumbent = organization.getAdministrator();
         organizationDirectory.delete(organization);
-
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        for (User recipient : recipients) {
-                            notificationControl.notifyUser(
-                                    recipient,
-                                    "ORGANIZATION_CLOSED",
-                                    "An organization associated with you has closed.");
-                        }
-                    }
-                });
+        accountControl.prepareAccountDeletion(incumbent, false);
+        accountControl.deleteAccount(incumbent);
+        recipients.remove(incumbent.getUserId());
+        members.forEach(member -> recipients.remove(member.getUserId()));
+        for (User recipient : users.findAllById(recipients)) {
+            if (recipient.isActive()) notificationControl.notifyUser(recipient, NotificationEvent.ORGANIZATION_CLOSED, null);
+        }
+        return true;
     }
 }

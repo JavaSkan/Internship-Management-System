@@ -13,7 +13,7 @@ import java.util.List;
 @Table(name = "company_admins")
 public class CompanyAdmin extends Administrator {
     // Company owns the incumbent link that also grants reassignment authority.
-    @OneToOne(mappedBy = "currentAdministrator", fetch = FetchType.LAZY)
+    @OneToOne(mappedBy = "administrator", fetch = FetchType.LAZY)
     private Company company;
 
     protected CompanyAdmin() { }
@@ -42,7 +42,9 @@ public class CompanyAdmin extends Administrator {
         }
     }
     @Override protected Company createOrganization(OrganizationPageData data) {
-        throw unavailable("M3 Company product creation, administrator assignment and persistence");
+        Company organization = new Company(data.organizationData());
+        organization.assignAdministrator(this);
+        return organization;
     }
     public void verifyRecruiter(CompanyRecruiter recruiter) { throw unavailable("M1 institutional verification with M3 membership checks"); }
     public void rejectRecruiter(CompanyRecruiter recruiter) { throw unavailable("M1 institutional rejection with M3 membership checks"); }

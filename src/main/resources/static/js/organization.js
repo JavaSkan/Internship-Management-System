@@ -1,20 +1,50 @@
-import { exampleData, feedback, fillForm, pendingAction, recordItem, setText } from "./page.js?v=preview-2";
-import { isPreview, previewPath, previewRole } from "./shell.js?v=preview-2";
-import { requestJson } from "./api.js?v=1";
+import { feedback, fillForm, livePageData, recordItem, setText, unavailableAction } from "./page.js?v=prototype-1";
+import { requestJson } from "./api.js?v=prototype-1";
 
-const data = await exampleData();
-fillForm(data.formValues);
-
-const draftKey = "ims-preview-organization:" + previewRole;
 const view = document.querySelector('[data-required-record="organization"]');
 const form = document.getElementById("organization-form");
-const manageReposts = document.getElementById("manage-reposts");
-if (manageReposts && !isPreview) {
-    requestJson("/universities/own/reposts")
-        .then(() => { manageReposts.hidden = false; })
-        .catch(() => { /* The action is available only to the signed-in university administrator. */ });
+const editing = new URLSearchParams(location.search).get("mode") === "edit";
+const members = document.getElementById("members");
+const directory = document.getElementById("member-directory");
+const successors = document.getElementById("successors");
+const data = await livePageData(async () => {
+    if (members) {
+        const [pending, organizationMembers] = await Promise.all([
+            requestJson("/organizations/member-requests"), requestJson("/organizations/members")
+        ]);
+        return { members: pending, organizationMembers };
+    }
+    if (successors) return { successors: await requestJson("/organizations/successors") };
+    if (view || editing) return requestJson("/organizations/data");
+    if (form) {
+        const account = await requestJson("/api/auth/me");
+        return { canCreate: account.accessLevel === "ORGANIZATION_CREATION" };
+    }
+    return {};
+});
+if (editing) fillForm(data.organization);
+
+async function post(url, body) {
+    await requestJson("/api/auth/csrf");
+    return requestJson(url, { method: "POST", body });
 }
 
+function action(label, handler) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+            await handler();
+        } catch (error) {
+            feedback(error.message);
+        } finally {
+            button.disabled = false;
+        }
+    });
+    return button;
+}
 function showOrganization(organization) {
     view.dataset.hasRecord = "true";
     document.getElementById("empty").hidden = true;
@@ -22,60 +52,76 @@ function showOrganization(organization) {
 }
 
 if (view && data.organization) {
-    let organization = data.organization;
-    if (isPreview) {
-        try {
-            const draft = JSON.parse(sessionStorage.getItem(draftKey));
-            if (draft?.name && draft.type) organization = draft;
-        } catch {
-            // The built-in sample is still available when tab storage is disabled.
-        }
-    }
-    showOrganization(organization);
+    showOrganization(data.organization);
+    document.getElementById("manage-reposts").hidden = data.organization.type !== "University";
+    document.getElementById("close-organization").append(unavailableAction("Close organization", "M3"));
+} else if (view?.dataset.loadState === "ready") {
+    document.getElementById("empty").hidden = false;
+    document.getElementById("create-organization").hidden = false;
 }
 
 if (form) {
-    if (isPreview) feedback(data.errorMessage || "Try creating an organization in this preview. Your entry stays in this tab.");
-    form.addEventListener("submit", event => {
+    const button = form.querySelector('button[type="submit"]');
+    if (editing) {
+        setText("organization-form-title", "Edit organization");
+        form.querySelector('button[type="submit"]').textContent = "Save organization";
+    }
+    form.addEventListener("submit", async event => {
         event.preventDefault();
-        if (!isPreview) {
-            feedback("Live organization creation is currently unavailable. Open the role preview to try the form with sample data.");
-            return;
-        }
-        if (previewRole !== "COMPANY_ADMIN" && previewRole !== "UNIVERSITY_ADMIN") {
-            feedback("Choose Company administrator or University administrator in the preview bar.");
-            return;
-        }
         const fields = new FormData(form);
         const name = fields.get("name").trim();
         if (!name) {
             feedback("Enter an organization name.");
             return;
         }
-        if (data.fieldErrors?.name && name === data.formValues?.name) {
-            feedback(data.fieldErrors.name);
-            return;
-        }
+        if (button.disabled) return;
+        button.disabled = true;
         try {
-            sessionStorage.setItem(draftKey, JSON.stringify({
-                name,
-                type: previewRole === "UNIVERSITY_ADMIN" ? "University" : "Company",
-                description: fields.get("description").trim()
-            }));
-        } catch {
-            feedback("This browser is blocking tab storage, so the mock organization could not be saved.");
-            return;
+            await post("/organizations/" + (editing ? "edit" : "create"),
+                { name, description: fields.get("description").trim() });
+            location.assign("/organizations/details.html");
+        } catch (error) {
+            feedback(error.message);
+            button.disabled = false;
         }
-        location.assign(previewPath("/organizations/details.html?state=populated"));
     });
-    form.querySelector('button[type="submit"]').disabled = false;
+    const available = editing ? Boolean(data.organization) : data.canCreate === true;
+    form.hidden = button.disabled = !available;
+    if (data.canCreate === false) feedback("Organization creation is available to new company and university administrators.");
 }
+
+function removeDecidedRow(row, list, message) {
+    row.remove();
+    document.getElementById("empty").hidden = list.children.length > 0;
+    feedback(message);
+}
+
 for (const member of data.members || []) {
     document.getElementById("empty").hidden = true;
-    document.getElementById("members").append(recordItem(member.name, [member.accountType, member.email],
-        [pendingAction("Approve"), pendingAction("Reject")]));
+    const row = recordItem(member.name, [member.accountType, member.email], [["Approve", "ACTIVE"], ["Reject", "REJECTED"]].map(([label, decision]) => action(label, async () => {
+            await post("/organizations/member-requests/" + encodeURIComponent(member.id), { decision });
+            removeDecidedRow(row, members, "Decision saved.");
+        })));
+    if (member.id) row.dataset.memberId = member.id;
+    members.append(row);
+}
+if (directory && data.organizationMembers) {
+    document.getElementById("directory-section").hidden = false;
+    const emptyDirectory = document.getElementById("directory-empty");
+    emptyDirectory.hidden = data.organizationMembers.length > 0;
+    for (const member of data.organizationMembers) {
+        const row = recordItem(member.name, [member.accountType, member.email, member.status],
+            [unavailableAction("Delete account", "M1")]);
+        directory.append(row);
+    }
 }
 for (const successor of data.successors || []) {
     document.getElementById("empty").hidden = true;
-    document.getElementById("successors").append(recordItem(successor.name, [successor.status]));
+    const controls = [];
+    if (successor.universityCandidate) controls.push(action("Reject", async () => {
+        await post("/organizations/successors/" + encodeURIComponent(successor.id), { action: "REJECT" });
+        removeDecidedRow(row, successors, "Decision saved.");
+    }));
+    const row = recordItem(successor.name, [successor.email], controls);
+    successors.append(row);
 }
