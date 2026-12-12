@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import Internship.Management.System.organization.IOrganizationManagement;
 import Internship.Management.System.organization.succession.SuccessionRequest;
@@ -38,17 +37,10 @@ public class AccountRegistry {
     public boolean emailExists(String email) {
         return email != null && !email.isBlank() && users.existsByEmailIgnoreCase(email.strip());
     }
-
-    /** Compatibility for MVC callers that historically passed the principal name as an email. */
     @Transactional(readOnly = true)
-    public User findByEmail(String identity) {
-        if (identity == null || identity.isBlank()) return null;
-        if (identity.contains("@")) return users.findByEmailIgnoreCase(identity.strip()).orElse(null);
-        try {
-            return users.findById(UUID.fromString(identity)).orElse(null);
-        } catch (IllegalArgumentException invalidId) {
-            return null;
-        }
+    public Optional<User> findByEmail(String email) {
+        if(email==null || email.isBlank()) return Optional.empty();
+        return users.findByEmailIgnoreCase(email.strip().toLowerCase(Locale.ROOT));
     }
     /**
      * SD02 lookup accepts the opaque URL value, not an email or digest. A missing

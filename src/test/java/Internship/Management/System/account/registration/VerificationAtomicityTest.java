@@ -1,5 +1,6 @@
 package Internship.Management.System.account.registration;
 import Internship.Management.System.account.*;
+import Internship.Management.System.account.access.*;
 import Internship.Management.System.organization.University;
 import Internship.Management.System.organization.IOrganizationManagement;
 import Internship.Management.System.organization.succession.SuccessionRequest;
@@ -175,5 +176,22 @@ class VerificationAtomicityTest {
                 assertEquals(VERIFICATION_SUCCESSFUL,verified); assertEquals(1,countUsers());
             }
         } finally {start.countDown(); executor.shutdownNow();}
+    }
+    @Test void credentialsValidateAgainstTheHashPersistedByRegistrationAndVerification() {
+        seed(false);
+        String hash = transactions.execute(status -> entities.find(PendingRegistration.class,"ada@example.test").getPasswordHash());
+        assertEquals(VERIFICATION_SUCCESSFUL,control.verifyEmail(raw).status());
+        var configuration=new CredentialConfiguration();
+        var manager=configuration.credentialAuthenticationManager(configuration.credentialAuthenticationProvider(
+                new RegistryUserDetailsService(registry),PasswordEncoderFactories.createDelegatingPasswordEncoder()));
+        var login=new LoginControl(manager);
+        var outcome=transactions.execute(status -> login.validateCredentials(" ADA@example.test ","secret"));
+        assertEquals(CredentialValidationResult.Status.VALID_CREDENTIALS,outcome.status());
+        assertEquals(AccountStatus.PENDING,outcome.accountContext().accountStatus());
+        assertEquals(CredentialValidationResult.Status.INVALID_CREDENTIALS,
+                transactions.execute(status -> login.validateCredentials("ada@example.test","wrong-secret")).status());
+        String accountHash=transactions.execute(status -> entities.createQuery("select u.passwordHash from User u",String.class).getSingleResult());
+        assertEquals(hash,accountHash);
+        assertNull(org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication());
     }
 }
