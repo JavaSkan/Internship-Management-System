@@ -1,0 +1,21 @@
+package Internship.Management.System.notification;
+
+/** Event literals used in the UML's notification calls. */
+public enum NotificationEvent {
+    REQUEST_SUBMITTED,
+    VERIFICATION_DECIDED,
+    SUCCESSION_REJECTED,
+    TRANSFER_COMPLETED,
+    OFFER_PUBLISHED,
+    OFFER_ARCHIVED,
+    APPLICATION_WITHDRAWN,
+    ACCEPTED,
+    REJECTED,
+    STUDENT_CONFIRMED,
+    APPROVED,
+    UNIVERSITY_REJECTED,
+    INTERNSHIP_CANCELLED,
+    OFFERS_REASSIGNED,
+    ACCOUNT_DELETION_EFFECT,
+    ORGANIZATION_CLOSED
+}
