@@ -12,14 +12,58 @@ import Internship.Management.System.organization.*;
 import Internship.Management.System.organization.succession.SuccessionStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import java.util.List;
+import java.util.UUID;
 import Internship.Management.System.account.registration.RegistrationContext;
 import static Internship.Management.System.account.access.CredentialValidationResult.Status.*;
 
-/** SD03 credentials and access policy only. No SecurityContext or session is created. */
+/** SD03 credentials, access policy and Spring Security session establishment. */
 @Service
 public class LoginControl {
     private final AuthenticationManager authenticationManager;
     private IOrganizationManagement organizations;
+    private SessionAuthenticationStrategy sessionStrategy;
+    private HttpSessionSecurityContextRepository sessionContexts;
+
+    @Autowired
+    void configureSessions(SessionAuthenticationStrategy strategy, HttpSessionSecurityContextRepository contexts) {
+        sessionStrategy = strategy;
+        sessionContexts = contexts;
+    }
+
+    @Transactional(readOnly = true)
+    public Session login(String email, String password) {
+        var account = validateCredentials(email, password);
+        if (account.status() != VALID_CREDENTIALS
+                || !account.accountContext().emailVerified()
+                || !account.userId().equals(account.accountContext().userId())) {
+            throw new BadCredentialsException("Invalid credentials");
+        }
+        return createSession(account, determineAccessLevel(account.accountContext()));
+    }
+
+    // Only login may turn verified credentials and a server-selected access level into a session.
+    private Session createSession(CredentialValidationResult account, AccessLevel access) {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request)
+                || request.getResponse() == null || request.getResponse().isCommitted()) {
+            throw new IllegalStateException("Login requires an active HTTP request and response");
+        }
+        var session = new Session(UUID.randomUUID(), account.userId(), access);
+        var authentication = UsernamePasswordAuthenticationToken.authenticated(session, null,
+                List.of(new SimpleGrantedAuthority(access.name())));
+        sessionStrategy.onAuthentication(authentication, request.getRequest(), request.getResponse());
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        sessionContexts.saveContext(context, request.getRequest(), request.getResponse());
+        SecurityContextHolder.setContext(context);
+        return session;
+    }
     @Autowired(required=false)
     public void setOrganizationManagement(IOrganizationManagement organizations) {
         this.organizations=Objects.requireNonNull(organizations);
