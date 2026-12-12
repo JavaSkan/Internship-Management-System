@@ -1,6 +1,7 @@
 package Internship.Management.System.offer;
 
-/** Shared Observer contract; the notification implementation remains owned by M5. */
+import Internship.Management.System.notification.INotificationManagement;
+
 public interface OfferObserver {
-    void onOfferPublished(InternshipOffer offer);
+    void onOfferPublished(InternshipOffer offer, INotificationManagement notifications);
 }

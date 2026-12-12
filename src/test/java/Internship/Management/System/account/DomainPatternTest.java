@@ -1,11 +1,19 @@
 package Internship.Management.System.account;
 
-import Internship.Management.System.offer.*;
+import Internship.Management.System.notification.INotificationManagement;
+import Internship.Management.System.notification.INotificationManagement.OfferEvent;
+import Internship.Management.System.offer.InternshipOffer;
+import Internship.Management.System.offer.OfferObserver;
 import Internship.Management.System.organization.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import java.lang.reflect.Modifier;
+import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 class DomainPatternTest {
     private static final ProfileData PROFILE = new ProfileData("Ada", "Lovelace", "ada@example.test", null);
@@ -33,10 +41,17 @@ class DomainPatternTest {
         assertThrows(UnsupportedOperationException.class, () -> new CompanyAdmin(PROFILE, HASH, true).createOrganizationPage(PAGE));
         assertThrows(UnsupportedOperationException.class, () -> new UniversityAdmin(PROFILE, HASH, true).createOrganizationPage(PAGE));
     }
-    @Test void observerParticipantUsesTheSharedInterfaceAndFailsExplicitlyUntilM5IsAvailable() {
+    @Test void observerNotifiesTheStudentOfThePublishedOffer() {
         Student student = new Student(PROFILE, HASH, true, new AcademicInformation("S01", "2026", "CS"), new University());
         OfferObserver observer = student;
-        assertThrows(UnsupportedOperationException.class, () -> observer.onOfferPublished(new InternshipOffer()));
+        var offer = mock(InternshipOffer.class);
+        when(offer.getOfferId()).thenReturn(42L);
+        var notifications = mock(INotificationManagement.class);
+
+        observer.onOfferPublished(offer, notifications);
+
+        verify(notifications).notifyUser(student.getUserId(), OfferEvent.OFFER_PUBLISHED, List.of(42L));
+        verifyNoMoreInteractions(notifications);
     }
     @Test void unavailableInstitutionalDecisionsDoNotChangeAccounts() {
         var admin = new CompanyAdmin(PROFILE, HASH, true);

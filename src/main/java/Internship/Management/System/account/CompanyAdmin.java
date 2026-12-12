@@ -4,15 +4,17 @@ import Internship.Management.System.offer.InternshipOffer;
 import Internship.Management.System.organization.Company;
 import Internship.Management.System.organization.Organization;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import java.util.List;
 
 @Entity
 @Table(name = "company_admins")
 public class CompanyAdmin extends Administrator {
-    // UML: 0..1 company per administrator; each established company has one incumbent.
-    @Transient private Company company;
+    // Company owns the incumbent link that also grants reassignment authority.
+    @OneToOne(mappedBy = "currentAdministrator", fetch = FetchType.LAZY)
+    private Company company;
 
     protected CompanyAdmin() { }
     public CompanyAdmin(ProfileData profile, String passwordHash, boolean emailVerified) {
@@ -25,8 +27,19 @@ public class CompanyAdmin extends Administrator {
     @Override public UserType getUserType() { return UserType.COMPANY_ADMIN; }
     public Company getCompany() { return company; }
     @Override protected Organization organizationContext() { return company; }
+
+    public void synchronizeCompanyAssignment(Company company) {
+        if (company == null ? this.company != null && this.company.isAdmin(getUserId())
+                : !company.isAdmin(getUserId())) {
+            throw new IllegalStateException("Change the company administrator through Company.assignAdministrator");
+        }
+        this.company = company;
+    }
+
     @Override protected void requirePersistenceMappings() {
-        if (company != null) throw unavailable("M3 company entity mapping required to persist administrator assignment");
+        if (company != null && !company.isAdmin(getUserId())) {
+            throw new IllegalStateException("The company must own the administrator assignment");
+        }
     }
     @Override protected Company createOrganization(OrganizationPageData data) {
         throw unavailable("M3 Company product creation, administrator assignment and persistence");
