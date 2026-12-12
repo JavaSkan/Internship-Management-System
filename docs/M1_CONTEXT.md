@@ -192,6 +192,49 @@ M5 must expose a bean and accept event REQUEST_SUBMITTED with M1's RequestSubmit
 - SMTP failure keeps the committed pending request and replacement token; another resend can replace it. Link issuance/configuration or persistence failure instead rolls back old-token invalidation and sends no mail. No durable SMTP outbox is present; a process failure after commit still requires resend. Concurrent emails can arrive out of order, so only the latest issued link is valid, regardless of arrival order. PostgreSQL locking and real SMTP remain deployment integration checks.
 - **Verification:** compilation and all **67 focused tests** pass. Three new unit tests cover unavailable input/email, SD02 message ordering, canonicalization, post-commit sending and SMTP exceptions. Six new local H2 tests cover all-old-link invalidation, exact replacement expiry, unchanged pending hash, usable replacement, failed delivery/retry, absent/registered email, issuance rollback, two concurrent resends and verification-versus-resend. Existing request-routing doubles were updated for registration-first locking. Only in-memory H2 test schemas were created/dropped; no Neon/shared schema changes, commits or pushes were performed.
 
+## SD03 batch 1 / access definitions and account context (2026-12-12)
+
+- Implemented account.access.AccessLevel with exactly FULL_ROLE_ACCESS, RESTRICTED, ORGANIZATION_CREATION and ADMINISTRATION from the final class diagram. No determination logic, session, security route or LoginControl is implemented in this batch.
+- Completed the existing AccountContext record by adding the saved RegistrationContext to the existing UserType, AccountStatus, primitive boolean emailVerified, Organization reference and optional SuccessionStatus. User.getAccountContext() now returns that complete snapshot. Existing Student/recruiter/admin organization hooks and UniversityAdmin succession hook are reused unchanged; no M3/M5 class or contract was modified.
+- The context's derived OrganizationState is an implementation-only diagnostic: UNKNOWN, NEW_ORGANIZATION_REGISTRATION, MEMBERSHIP_REFERENCE_UNVERIFIED, ADMINISTRATOR_REFERENCE_UNVERIFIED or SUCCESSION_CANDIDATE. These are facts/evidence classifications, not AccessLevel values or privileges. Missing provenance is UNKNOWN, not evidence of a new organization. Saved existing-target IDs survive unavailable M3 relationship hydration. Pending/rejected candidacy takes priority over a stale organization reference; ACCEPTED without an established reference still does not prove administrator ownership.
+- No organization reference, registration target, ACTIVE status or simulated organization is treated as verified currentAdministrator authority. Future login/access determination must use the existing IOrganizationManagement contract and real persisted relationships/identities to verify current ownership. That integration is unavailable while M3 remains declaration-only. The new enum does not bypass this dependency, and no fallback grants ADMINISTRATION.
+- Repository tracking note: the existing `.gitignore` rule `/src/test/` ignores the new AccountContextTest file. It exists locally and ran successfully; it has not been force-added, and Git ignore rules/configuration were not changed.
+- Compilation succeeds and all **74 focused tests** pass (67 existing plus 7 AccountContextTest cases). Context tests cover all four roles, all institutional statuses, both email-verification states, new/unknown organization contexts, pending/rejected/accepted succession, unverified incumbent references, unavailable M3 membership references, and snapshot immutability. Tests use minimal organization declarations and isolated persisted-status fixtures, not production ownership simulations. No schema changes, Neon connection, LoginControl, SD05/SD06 behavior, commits or pushes were added.
+
+## SD01 presentation / M2 integration contract (2026-12-12)
+
+RegistrationController now implements the M1 Spring MVC adapter. RegistrationForm is a flat web-binding DTO converted to the existing RegistrationData/RegistrationContext; it contains no business policy. RegistrationControl remains responsible for validation, role/mode eligibility, duplicate checks, persistence and email delivery. No M2 template/asset or external member class was changed. Paths/model names below are concrete implementation choices because UML does not specify HTTP details.
+
+| Endpoint | Contract |
+| --- | --- |
+| GET /accounts/register | Render logical view `accounts/register` with no organization lookup required. |
+| POST /accounts/register | Accept `application/x-www-form-urlencoded` fields below. Business/binding errors render the same view (200). A missing required module renders it with 503. Both VERIFICATION_EMAIL_SENT and EMAIL_NOT_SENT redirect to GET /accounts/register with safe flash data, avoiding repeat submission on refresh. |
+| GET /accounts/register/options?userType=...&organizationMode=... | Validate selection through RegistrationControl, then return JSON array of `{id: number, name: string}`. Student/existing-university admin uses universities; recruiter uses companies. Valid new-organization mode returns `[]` without lookup. Invalid selection gives 400; unavailable directory gives 503 with a generic `{error: string}` response. |
+
+Flat form field names (bind with `th:object` pointing to registrationForm):
+
+- `userType`: STUDENT, COMPANY_RECRUITER, COMPANY_ADMIN or UNIVERSITY_ADMIN.
+- `firstName`, `lastName`, `email`, `password`, `phoneNumber` (phone remains optional under current service rules).
+- `studentNumber`, `academicYear`, `specialization`: Student input; service validates/discards role-specific fields as appropriate.
+- `organizationMode`: NEW_ORGANIZATION or EXISTING_ORGANIZATION; `organizationId`: numeric ID from options, required for existing mode and omitted for new mode. These are flat fields, not registrationContext.mode/organizationId.
+
+The controller binder allows only those fields. Account IDs, emailVerified, statuses, hashes and nested entity paths cannot bind. Enum/number conversion and RegistrationContext construction failures are transport errors; service errors are displayed from RegistrationResult without recreating policy in the controller. There is no CV upload or account/organization creation in this presentation step.
+
+| View/flash attribute | Type / meaning |
+| --- | --- |
+| registrationForm | RegistrationForm bean; safe entered fields retained, password always null before rendering/redirect. |
+| userTypes | UserType[] for role choices. |
+| organizationModes | RegistrationContext.OrganizationMode[]; M2 controls conditional display, backend remains authoritative. |
+| registrationResult | Optional RegistrationResult; status is VALIDATION_ERROR, VERIFICATION_EMAIL_SENT or EMAIL_NOT_SENT. |
+| registrationErrors | List<String>, empty unless business/transport/unavailable errors occur. Render as escaped text. |
+| registrationUnavailable | primitive boolean; true for unavailable submission dependencies. |
+
+M2 must implement the empty accounts/register.html, submit to the POST path, fetch options on relevant selection changes, handle 400/503 and distinguish unavailable options from a genuine empty directory. It must render errors/status and retain only safe values; never populate a password value. A delivery failure means the pending request exists: display failure/retry guidance without automatically re-registering. Resend and verification frontend routes are still deliberately not exposed by this controller; coordinate those separately once approved. Successful email delivery is not successful account activation/login.
+
+Remaining integration: M3 directory adapter, SMTP/from/verification URL configuration, future Spring Security/CSRF wiring and actual browser/template checks once M2 builds the view. The controller adds no fake organizations, redirects to unimplemented verification/login routes, or hidden frontend business logic.
+
+Validation: production compilation and all **83 focused tests** pass, including 9 standalone MockMvc tests. Controller tests use mocked RegistrationControl and stub view resolution, never actual templates, SMTP or database. They cover all five contexts, PRG outcomes, invalid fields/context, business failures, password clearing in the model/binding result/flash, authority-field suppression, role-specific option lookup and unavailable modules. Existing regression H2 schemas remain local/in-memory; Neon/schema settings were untouched. New tests remain ignored by the existing `/src/test/` Git rule; Git ignore configuration was not changed.
+
 ## Source references
 
 All supplied from the [project Drive folder](https://drive.google.com/drive/folders/1pE20v5qYJOkaHJVAxrQJ4T5K95rM9sm5); retrieved 2026-12-11. Use diagram page IDs/names to locate rules.

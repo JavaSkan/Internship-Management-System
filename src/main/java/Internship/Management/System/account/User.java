@@ -121,7 +121,8 @@ public abstract class User {
     public void markEmailVerified() { emailVerified = true; }
     public ProfileData getPersonalData() { return new ProfileData(firstName, lastName, email, phoneNumber); }
     public AccountContext getAccountContext() {
-        return new AccountContext(getUserType(), accountStatus, emailVerified, organizationContext(), successionContext());
+        return new AccountContext(getUserType(), accountStatus, emailVerified, organizationContext(),
+                successionContext(), getRegistrationContext());
     }
     protected Organization organizationContext() { return null; }
     protected SuccessionStatus successionContext() { return null; }
