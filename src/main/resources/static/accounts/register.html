@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create an account | IMS</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script type="module" src="/js/registration.js"></script>
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header">
+        <nav class="nav-inner" aria-label="Main navigation">
+            <a class="wordmark" href="/index.html">IMS</a>
+            <div class="nav-links">
+                <a href="/offers/list.html">Offers</a>
+                <a href="/applications/list.html">Applications</a>
+                <a href="/documents/list.html">Documents</a>
+                <a href="/internships/list.html">Internships</a>
+                <a href="/organizations/details.html">Organization</a>
+            </div>
+            <a href="/accounts/login.html">Sign in</a>
+        </nav>
+    </header>
+    <main class="page-shell" id="main-content">
+        <h1>Create an account</h1>
+        <p id="feedback" role="status" hidden></p>
+        <form class="panel form-grid" method="post" data-pending>
+            <div class="field">
+                <label for="name">Full name</label>
+                <input id="name" name="name" type="text" autocomplete="name" required aria-describedby="name-error">
+                <span id="name-error" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label for="email">Email address</label>
+                <input id="email" name="email" type="email" autocomplete="email" required aria-describedby="email-error">
+                <span id="email-error" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label for="accountType">Account type</label>
+                <select id="accountType" name="accountType" required aria-describedby="accountType-error">
+                    <option value="">Choose an account type</option>
+                    <option value="STUDENT">Student</option>
+                    <option value="COMPANY_RECRUITER">Company recruiter</option>
+                    <option value="COMPANY_ADMIN">Company administrator</option>
+                    <option value="UNIVERSITY_ADMIN">University administrator</option>
+                </select>
+                <span id="accountType-error" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label for="organizationId">Affiliated organization</label>
+                <select id="organizationId" name="organizationId" aria-describedby="organizationId-error">
+                    <option value="">Select if applicable</option>
+                </select>
+                <span id="organizationId-error" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="new-password" required aria-describedby="password-error">
+                <span id="password-error" class="field-error"></span>
+            </div>
+            <div><button type="submit">Create account</button></div>
+        </form>
+        <p><a href="/accounts/login.html">Back to sign in</a></p>
+    </main>
+</body>
+</html>

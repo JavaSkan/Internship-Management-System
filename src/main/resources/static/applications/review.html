@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Review application | IMS</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script type="module" src="/js/application.js"></script>
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header">
+        <nav class="nav-inner" aria-label="Main navigation">
+            <a class="wordmark" href="/index.html">IMS</a>
+            <div class="nav-links">
+                <a href="/offers/list.html">Offers</a>
+                <a href="/applications/list.html">Applications</a>
+                <a href="/documents/list.html">Documents</a>
+                <a href="/internships/list.html">Internships</a>
+                <a href="/organizations/details.html">Organization</a>
+            </div>
+            <a href="/accounts/login.html">Sign in</a>
+        </nav>
+    </header>
+    <main class="page-shell" id="main-content">
+        <h1>Review application</h1>
+        <p id="feedback" role="status" hidden></p>
+        <p id="review-summary">Select an application to review its details.</p>
+        <form class="panel form-grid" method="post" data-pending>
+            <div class="field">
+                <label for="decision">Decision</label>
+                <select id="decision" name="decision" required aria-describedby="decision-error">
+                    <option value="">Select a decision</option>
+                    <option value="ACCEPT">Accept application</option>
+                    <option value="REJECT">Reject application</option>
+                </select>
+                <span id="decision-error" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label for="reason">Decision reason</label>
+                <textarea id="reason" name="reason" rows="4" aria-describedby="reason-error"></textarea>
+                <span id="reason-error" class="field-error"></span>
+            </div>
+            <div><button type="submit">Submit decision</button></div>
+        </form>
+        <a href="/applications/list.html">All applications</a>
+    </main>
+</body>
+</html>

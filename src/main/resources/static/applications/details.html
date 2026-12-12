@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Application details | IMS</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script type="module" src="/js/application.js"></script>
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header">
+        <nav class="nav-inner" aria-label="Main navigation">
+            <a class="wordmark" href="/index.html">IMS</a>
+            <div class="nav-links">
+                <a href="/offers/list.html">Offers</a>
+                <a href="/applications/list.html">Applications</a>
+                <a href="/documents/list.html">Documents</a>
+                <a href="/internships/list.html">Internships</a>
+                <a href="/organizations/details.html">Organization</a>
+            </div>
+            <a href="/accounts/login.html">Sign in</a>
+        </nav>
+    </header>
+    <main class="page-shell" id="main-content">
+        <h1>Application details</h1>
+        <p id="feedback" role="status" hidden></p>
+        <dl>
+            <dt>Internship</dt><dd id="offerTitle">—</dd>
+            <dt>Company</dt><dd id="companyName">—</dd>
+            <dt>Student</dt><dd id="studentName">—</dd>
+            <dt>Status</dt><dd id="status">—</dd>
+            <dt>Decision reason</dt><dd id="decisionReason">—</dd>
+        </dl>
+        <h2>Submitted documents</h2>
+        <ul id="documents"></ul>
+        <div class="actions" id="application-actions"></div>
+        <a href="/applications/list.html">All applications</a>
+    </main>
+</body>
+</html>

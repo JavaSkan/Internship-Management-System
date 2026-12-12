@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create an account | IMS</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <script src="navigation.js" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header">
+        <nav class="nav-inner" aria-label="Main navigation">
+            <a class="wordmark" href="workspace.html">IMS</a>
+        </nav>
+    </header>
+    <main class="page-shell" id="main-content">
+        <h1 class="page-heading">Create an account</h1>
+        <form class="panel form-grid" data-next="verify.html">
+    <div class="field"><label for="name">Full name</label><input id="name" type="text" required></div>
+    <div class="field"><label for="email">Email address</label><input id="email" type="email" required></div>
+    <div class="field"><label for="role">Account type</label><select id="role" required><option value="">Choose one</option><option>Student</option><option>Company recruiter</option><option>Company administrator</option><option>University administrator</option></select></div>
+    <div class="field"><label for="password">Password</label><input id="password" type="password" required></div>
+    <div><button class="btn btn-primary" type="submit">Continue to verification</button></div>
+</form><p><a href="index.html">Back to sign in</a></p>
+    </main>
+</body>
+</html>
