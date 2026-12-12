@@ -31,8 +31,9 @@ class RegistrationRequestsTest {
     final IOrganizationManagement organizations=mock(IOrganizationManagement.class);
     final INotificationManagement notifications=mock(INotificationManagement.class);
     final VerificationTokenRepository tokens=mock(VerificationTokenRepository.class);
+    final PendingRegistrationRepository pendingRepository=mock(PendingRegistrationRepository.class);
     final Transactions transactions=new Transactions();
-    final AccountRegistry registry=new AccountRegistry(mock(UserRepository.class),mock(PendingRegistrationRepository.class),
+    final AccountRegistry registry=new AccountRegistry(mock(UserRepository.class),pendingRepository,
             PasswordEncoderFactories.createDelegatingPasswordEncoder(),entities,tokens,organizations);
     final VerificationControl control=new VerificationControl(registry,tokens,Clock.systemUTC(),transactions);
     final UniversityAdmin universityReviewer=new UniversityAdmin(new ProfileData("Uni","Admin","uni@example.test",null),HASH,true,university);
@@ -51,6 +52,8 @@ class RegistrationRequestsTest {
     }
     VerificationToken link(PendingRegistration pending) {
         var token=new VerificationToken("digest",pending);
+        when(tokens.findRegistrationEmailByTokenDigest(any())).thenReturn(Optional.of(pending.getEmail()));
+        when(pendingRepository.findForUpdate(pending.getEmail())).thenReturn(Optional.of(pending));
         when(tokens.findForVerification(any())).thenReturn(Optional.of(token));
         return token;
     }

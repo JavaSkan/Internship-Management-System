@@ -17,9 +17,11 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.util.Objects;
+import java.util.Locale;
+import java.time.Duration;
 import static Internship.Management.System.account.registration.VerificationResult.Status.*;
 
-/** SD02 verification and request submission. Resend remains a later batch. */
+/** SD02 email verification, request submission and verification-link resending. */
 @Service
 public class VerificationControl {
     private final AccountRegistry registry;
@@ -27,6 +29,28 @@ public class VerificationControl {
     private final Clock clock;
     private final TransactionTemplate transactions;
     private INotificationManagement notifications;
+    private EmailService emailService;
+    @Autowired
+    public void setEmailService(EmailService emailService) {
+        this.emailService = Objects.requireNonNull(emailService);
+    }
+
+    public DeliveryResult resendVerificationEmail(String email) {
+        if (email == null || email.isBlank() || email.strip().length() > 255)
+            return DeliveryResult.RESEND_NOT_AVAILABLE;
+        if (emailService == null) throw new UnsupportedOperationException("EmailService is unavailable");
+        String canonical = email.strip().toLowerCase(Locale.ROOT);
+        String link = transactions.execute(status -> {
+            var pending = registry.findPendingRegistrationForUpdate(canonical);
+            if (pending.isEmpty() || registry.emailExists(canonical)) return null;
+            registry.invalidatePreviousTokens(pending.get());
+            return registry.issueReplacementLink(pending.get(), Duration.ofHours(24));
+        });
+        if (link == null) return DeliveryResult.RESEND_NOT_AVAILABLE;
+        // Delivery failure cannot roll back or erase the committed pending request.
+        try { return emailService.sendVerificationEmail(canonical, link); }
+        catch (org.springframework.mail.MailException failure) { return DeliveryResult.NOT_SENT; }
+    }
 
     @Autowired(required = false)
     public void setNotificationManagement(INotificationManagement notifications) {

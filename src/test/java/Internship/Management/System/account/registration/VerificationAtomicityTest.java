@@ -11,7 +11,8 @@ import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
 import org.springframework.orm.jpa.*;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.transaction.support.TransactionTemplate;
-import java.time.Clock;
+import java.time.*;
+import java.security.SecureRandom;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.mockito.Mockito.*;
@@ -24,6 +25,10 @@ class VerificationAtomicityTest {
     private TransactionTemplate transactions;
     private EntityManager entities;
     private VerificationControl control;
+    private AccountRegistry registry;
+    private final Clock issuerClock = Clock.fixed(Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS), ZoneOffset.UTC);
+    private final List<String> deliveredLinks = Collections.synchronizedList(new ArrayList<>());
+    private DeliveryResult deliveryResult = DeliveryResult.SENT;
     private final String raw="A".repeat(43);
     @BeforeEach void setup() {
         var configuration=new Configuration()
@@ -46,10 +51,16 @@ class VerificationAtomicityTest {
                 PasswordEncoderFactories.createDelegatingPasswordEncoder().encode("secret"), true, university);
         incumbent.setAccountStatus(AccountStatus.ACTIVE);
         when(organizations.getUniversityAdministrator(1L)).thenReturn(incumbent);
-        var registry=new AccountRegistry(repositories.getRepository(UserRepository.class),
+        registry=new AccountRegistry(repositories.getRepository(UserRepository.class),
                 repositories.getRepository(PendingRegistrationRepository.class),
                 PasswordEncoderFactories.createDelegatingPasswordEncoder(),entities,tokens,organizations);
+        registry.setVerificationLinkIssuer(new VerificationLinkIssuer(issuerClock, new SecureRandom(), "https://ims.example/verify"));
         control=new VerificationControl(registry,tokens,Clock.systemUTC(),manager);
+        control.setEmailService((email, link) -> {
+            assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive());
+            deliveredLinks.add(link);
+            return deliveryResult;
+        });
     }
     @AfterEach void close() { if(factory!=null)factory.close(); }
     private void seed(boolean candidate) {
@@ -85,5 +96,84 @@ class VerificationAtomicityTest {
         assertEquals(0L, requestCount);
         assertEquals(DEPENDENCY_UNAVAILABLE,control.verifyEmail(raw).status());
         assertEquals(0,countUsers()); assertFalse(consumed());
+    }
+
+    private List<VerificationToken> storedTokens() {
+        return transactions.execute(status -> entities.createQuery("from VerificationToken", VerificationToken.class).getResultList());
+    }
+    private String replacementRaw() { return deliveredLinks.get(deliveredLinks.size()-1).split("token=")[1]; }
+    @Test void resendReplacesEveryOldLinkWithExactly24HoursAndPreservesRegistration() {
+        seed(false);
+        transactions.executeWithoutResult(status -> {
+            var pending = entities.find(PendingRegistration.class, "ada@example.test");
+            new VerificationToken("expired-digest", pending, Clock.offset(Clock.systemUTC(), Duration.ofDays(-2)));
+            var used = new VerificationToken("used-digest", pending);
+            used.invalidate();
+        });
+        String originalHash = transactions.execute(status -> entities.find(PendingRegistration.class,"ada@example.test").getPasswordHash());
+        assertEquals(DeliveryResult.SENT, control.resendVerificationEmail(" ADA@example.test "));
+        var stored = storedTokens();
+        assertEquals(4, stored.size());
+        assertEquals(3, stored.stream().filter(token -> token.checkValidity()==TokenValidity.USED).count());
+        var fresh=stored.stream().filter(token -> token.checkValidity()==TokenValidity.VALID).findFirst().orElseThrow();
+        assertEquals(issuerClock.instant().plus(Duration.ofHours(24)), fresh.getExpiresAt());
+        assertEquals(RegistrationControl.digest(replacementRaw()),fresh.getTokenDigest());
+        assertNotEquals(raw,replacementRaw());
+        assertEquals(originalHash,transactions.execute(status -> entities.find(PendingRegistration.class,"ada@example.test").getPasswordHash()));
+        assertEquals(INVALID_LINK,control.verifyEmail(raw).status());
+        assertEquals(VERIFICATION_SUCCESSFUL,control.verifyEmail(replacementRaw()).status());
+    }
+    @Test void deliveryFailureKeepsPendingAndReplacementAndAllowsAnotherResend() {
+        seed(false);
+        deliveryResult=DeliveryResult.NOT_SENT;
+        assertEquals(DeliveryResult.NOT_SENT,control.resendVerificationEmail("ada@example.test"));
+        assertEquals(0,countUsers()); assertTrue(consumed());
+        assertEquals(1,storedTokens().stream().filter(token -> token.checkValidity()==TokenValidity.VALID).count());
+        deliveryResult=DeliveryResult.SENT;
+        assertEquals(DeliveryResult.SENT,control.resendVerificationEmail("ada@example.test"));
+        assertEquals(3,storedTokens().size());
+        assertEquals(1,storedTokens().stream().filter(token -> token.checkValidity()==TokenValidity.VALID).count());
+    }
+    @Test void absentOrRegisteredEmailCannotReceiveReplacement() {
+        assertEquals(DeliveryResult.RESEND_NOT_AVAILABLE,control.resendVerificationEmail("missing@example.test"));
+        seed(false);
+        assertEquals(VERIFICATION_SUCCESSFUL,control.verifyEmail(raw).status());
+        assertEquals(DeliveryResult.RESEND_NOT_AVAILABLE,control.resendVerificationEmail("ada@example.test"));
+        assertEquals(1,storedTokens().size()); assertTrue(deliveredLinks.isEmpty());
+    }
+    @Test void issuanceFailureRollsBackInvalidationWithoutSendingMail() {
+        seed(false);
+        registry.setVerificationLinkIssuer(new VerificationLinkIssuer(issuerClock,new SecureRandom(),""));
+        assertThrows(IllegalStateException.class,()->control.resendVerificationEmail("ada@example.test"));
+        assertFalse(consumed()); assertEquals(1,storedTokens().size());
+        assertTrue(deliveredLinks.isEmpty());
+    }
+    @Test void twoConcurrentResendsLeaveOnlyTheLastLinkValid() throws Exception {
+        seed(false);
+        var executor=Executors.newFixedThreadPool(2); var start=new CountDownLatch(1);
+        try {
+            Callable<DeliveryResult> task=()->{start.await(); return control.resendVerificationEmail("ada@example.test");};
+            var a=executor.submit(task); var b=executor.submit(task); start.countDown();
+            assertEquals(DeliveryResult.SENT,a.get(20,TimeUnit.SECONDS));
+            assertEquals(DeliveryResult.SENT,b.get(20,TimeUnit.SECONDS));
+            assertEquals(3,storedTokens().size());
+            assertEquals(1,storedTokens().stream().filter(token -> token.checkValidity()==TokenValidity.VALID).count());
+        } finally {start.countDown(); executor.shutdownNow();}
+    }
+    @Test void verificationAndResendSerializeOnTheSameRegistration() throws Exception {
+        seed(false);
+        var executor=Executors.newFixedThreadPool(2); var start=new CountDownLatch(1);
+        try {
+            var verification=executor.submit(()->{start.await(); return control.verifyEmail(raw).status();});
+            var resend=executor.submit(()->{start.await(); return control.resendVerificationEmail("ada@example.test");});
+            start.countDown();
+            var verified=verification.get(20,TimeUnit.SECONDS); var sent=resend.get(20,TimeUnit.SECONDS);
+            if (sent==DeliveryResult.SENT) {
+                assertEquals(INVALID_LINK,verified); assertEquals(0,countUsers());
+            } else {
+                assertEquals(DeliveryResult.RESEND_NOT_AVAILABLE,sent);
+                assertEquals(VERIFICATION_SUCCESSFUL,verified); assertEquals(1,countUsers());
+            }
+        } finally {start.countDown(); executor.shutdownNow();}
     }
 }

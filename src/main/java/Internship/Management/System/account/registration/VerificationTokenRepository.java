@@ -15,6 +15,10 @@ public interface VerificationTokenRepository extends JpaRepository<VerificationT
     @EntityGraph(attributePaths = "pendingRegistration")
     Optional<VerificationToken> findByTokenDigest(String tokenDigest);
 
+    /** Scalar probe avoids caching stale token state before the registration lock. */
+    @Query("select t.pendingRegistration.email from VerificationToken t where t.tokenDigest = :digest")
+    Optional<String> findRegistrationEmailByTokenDigest(@Param("digest") String digest);
+
     /** Write-transaction lookup; serializes consumption of this link. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from VerificationToken t join fetch t.pendingRegistration where t.tokenDigest = :digest")

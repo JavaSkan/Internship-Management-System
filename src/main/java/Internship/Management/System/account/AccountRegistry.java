@@ -11,6 +11,8 @@ import java.util.Objects;
 import org.springframework.dao.DuplicateKeyException;
 import Internship.Management.System.organization.IOrganizationManagement;
 import Internship.Management.System.organization.succession.SuccessionRequest;
+import org.springframework.beans.factory.annotation.Autowired;
+import java.time.Duration;
 
 
 @Repository
@@ -21,6 +23,11 @@ public class AccountRegistry {
     private final EntityManager entities;
     private final VerificationTokenRepository tokens;
     private final RegistrationOrganizations organizations;
+    private VerificationLinkIssuer linkIssuer;
+    @Autowired
+    public void setVerificationLinkIssuer(VerificationLinkIssuer issuer) {
+        linkIssuer = Objects.requireNonNull(issuer);
+    }
     public AccountRegistry(UserRepository users, PendingRegistrationRepository pending, PasswordEncoder encoder, EntityManager entities,
                            VerificationTokenRepository tokens, RegistrationOrganizations organizations) {
         this.users=users; this.pending=pending; this.encoder=encoder; this.entities=entities;
@@ -46,11 +53,37 @@ public class AccountRegistry {
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<TokenAndRegistration> findTokenAndRegistrationForUpdate(String rawToken) {
         if (rawToken == null || !rawToken.matches("[A-Za-z0-9_-]{43}")) return Optional.empty();
+        String digest = RegistrationControl.digest(rawToken);
+        var email = tokens.findRegistrationEmailByTokenDigest(digest);
+        if (email.isEmpty() || pending.findForUpdate(email.get()).isEmpty()) return Optional.empty();
         return tokens.findForVerification(RegistrationControl.digest(rawToken))
                 .filter(token -> token.getPendingRegistration() != null) //if the token has an active pending registration, return it in an optional
                 .map(token -> new TokenAndRegistration(token, token.getPendingRegistration())); //if the operation above succeeds, combine the token and its pending Registration
     }
     public boolean pendingEmailExists(String email) { return pending.existsByEmail(email); }
+    @Transactional(readOnly = true)
+    public Optional<PendingRegistration> findPendingRegistration(String email) {
+        if (email == null || email.isBlank()) return Optional.empty();
+        return pending.findByEmail(email.strip().toLowerCase(Locale.ROOT));
+    }
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<PendingRegistration> findPendingRegistrationForUpdate(String email) {
+        if (email == null || email.isBlank()) return Optional.empty();
+        return pending.findForUpdate(email.strip().toLowerCase(Locale.ROOT));
+    }
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void invalidatePreviousTokens(PendingRegistration registration) {
+        Objects.requireNonNull(registration).invalidatePreviousTokens();
+    }
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String issueReplacementLink(PendingRegistration registration, Duration validityPeriod) {
+        if (!Duration.ofHours(VerificationToken.VERIFICATION_DURATION).equals(validityPeriod))
+            throw new IllegalArgumentException("Verification links must be valid for 24 hours");
+        if (linkIssuer == null) throw new UnsupportedOperationException("VerificationLinkIssuer is unavailable");
+        VerificationToken token = linkIssuer.issue(Objects.requireNonNull(registration));
+        tokens.saveAndFlush(token);
+        return token.getVerificationLink();
+    }
     @Transactional(propagation = Propagation.MANDATORY)
     public RecordedRequest<InstitutionalReviewRequest> recordInstitutionalReviewRequest(User account) {
         Objects.requireNonNull(account, "Account is required");
