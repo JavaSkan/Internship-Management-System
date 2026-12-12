@@ -122,7 +122,7 @@ public abstract class User {
     public ProfileData getPersonalData() { return new ProfileData(firstName, lastName, email, phoneNumber); }
     public AccountContext getAccountContext() {
         return new AccountContext(getUserType(), accountStatus, emailVerified, organizationContext(),
-                successionContext(), getRegistrationContext());
+                successionContext(), getRegistrationContext(), userId);
     }
     protected Organization organizationContext() { return null; }
     protected SuccessionStatus successionContext() { return null; }

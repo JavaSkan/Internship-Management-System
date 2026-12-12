@@ -4,6 +4,7 @@ import Internship.Management.System.organization.Organization;
 import Internship.Management.System.organization.succession.SuccessionStatus;
 import Internship.Management.System.account.registration.RegistrationContext;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Read-only SD03 facts, never an access grant. Organization is the existing domain
@@ -12,7 +13,12 @@ import java.util.Objects;
  */
 public record AccountContext(UserType userType, AccountStatus accountStatus, boolean emailVerified,
                              Organization organization, SuccessionStatus successionStatus,
-                             RegistrationContext registrationContext) {
+                             RegistrationContext registrationContext, UUID userId) {
+    /** Legacy snapshots without identity cannot establish administrator authority. */
+    public AccountContext(UserType userType, AccountStatus accountStatus, boolean emailVerified,
+                          Organization organization, SuccessionStatus successionStatus, RegistrationContext registrationContext) {
+        this(userType, accountStatus, emailVerified, organization, successionStatus, registrationContext, null);
+    }
     public AccountContext {
         Objects.requireNonNull(userType, "User type is required");
         Objects.requireNonNull(accountStatus, "Account status is required");

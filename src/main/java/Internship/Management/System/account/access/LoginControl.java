@@ -6,12 +6,75 @@ import org.springframework.security.core.CredentialsContainer;
 import org.springframework.stereotype.Service;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Objects;
+import Internship.Management.System.account.*;
+import Internship.Management.System.organization.*;
+import Internship.Management.System.organization.succession.SuccessionStatus;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
+import Internship.Management.System.account.registration.RegistrationContext;
 import static Internship.Management.System.account.access.CredentialValidationResult.Status.*;
 
-/** SD03 credential stage only. No access level, SecurityContext or session is created. */
+/** SD03 credentials and access policy only. No SecurityContext or session is created. */
 @Service
 public class LoginControl {
     private final AuthenticationManager authenticationManager;
+    private IOrganizationManagement organizations;
+    @Autowired(required=false)
+    public void setOrganizationManagement(IOrganizationManagement organizations) {
+        this.organizations=Objects.requireNonNull(organizations);
+    }
+    /** SD03 policy only. This method neither authenticates nor creates a session. */
+    @Transactional(readOnly=true)
+    public AccessLevel determineAccessLevel(AccountContext context) {
+        if(context==null || context.userId()==null || !context.emailVerified()
+                || context.accountStatus()==AccountStatus.REJECTED) return AccessLevel.RESTRICTED;
+        boolean administrator=context.userType()==UserType.COMPANY_ADMIN || context.userType()==UserType.UNIVERSITY_ADMIN;
+        if(context.successionStatus()!=null && context.userType()!=UserType.UNIVERSITY_ADMIN)
+            return AccessLevel.RESTRICTED;
+        if(context.successionStatus()==SuccessionStatus.PENDING || context.successionStatus()==SuccessionStatus.REJECTED)
+            return AccessLevel.RESTRICTED;
+        RegistrationContext registration=context.registrationContext();
+        if(registration==null || (registration.organizationId()!=null && registration.organizationId()<=0))
+            return AccessLevel.RESTRICTED;
+        // Explicitly approved SD03 exception: new admins are not awaiting institutional review.
+        if(administrator && context.organization()==null && context.successionStatus()==null
+                && registration.mode()==RegistrationContext.OrganizationMode.NEW_ORGANIZATION)
+            return AccessLevel.ORGANIZATION_CREATION;
+        if(context.accountStatus()!=AccountStatus.ACTIVE
+                || registration.mode()!=RegistrationContext.OrganizationMode.EXISTING_ORGANIZATION)
+            return AccessLevel.RESTRICTED;
+        boolean expectedOrganization = switch(context.userType()) {
+            case STUDENT, UNIVERSITY_ADMIN -> context.organization() instanceof University;
+            case COMPANY_RECRUITER, COMPANY_ADMIN -> context.organization() instanceof Company;
+        };
+        if(!expectedOrganization) return AccessLevel.RESTRICTED;
+        if(!administrator) return AccessLevel.FULL_ROLE_ACCESS;
+        return authorizedAdministrator(context) ? AccessLevel.ADMINISTRATION : AccessLevel.RESTRICTED;
+    }
+    private boolean authorizedAdministrator(AccountContext context) {
+        if(organizations==null || context.registrationContext()==null
+                || context.registrationContext().organizationId()==null) return false;
+        Long target=context.registrationContext().organizationId();
+        try {
+            if(context.userType()==UserType.COMPANY_ADMIN) {
+                Company company=organizations.findCompany(target);
+                CompanyAdmin incumbent=organizations.getCompanyAdministrator(target);
+                return company!=null && company.equals(context.organization()) && incumbent!=null
+                        && context.userId().equals(incumbent.getUserId())
+                        && incumbent.getEmailVerified() && incumbent.getAccountStatus()==AccountStatus.ACTIVE
+                        && company.equals(incumbent.getCompany());
+            }
+            University university=organizations.findUniversity(target);
+            UniversityAdmin incumbent=organizations.getUniversityAdministrator(target);
+            return university!=null && university.equals(context.organization()) && incumbent!=null
+                    && context.userId().equals(incumbent.getUserId())
+                    && incumbent.getEmailVerified() && incumbent.getAccountStatus()==AccountStatus.ACTIVE
+                    && incumbent.getSuccessionStatus()!=SuccessionStatus.PENDING
+                    && incumbent.getSuccessionStatus()!=SuccessionStatus.REJECTED
+                    && university.equals(incumbent.getUniversity());
+        } catch(UnsupportedOperationException unavailable) { return false; }
+    }
     public LoginControl(@Qualifier("credentialAuthenticationManager") AuthenticationManager authenticationManager) {
         this.authenticationManager=authenticationManager;
     }
