@@ -329,6 +329,24 @@ button:disabled { opacity: .55; cursor: default; }
 }
 .btn-danger:hover { color: var(--error); background: var(--error-surface); }
 
+.password-control { position: relative; }
+.password-control > input { padding-inline-end: 3rem; }
+.password-control > input::-ms-reveal { display: none; }
+.password-toggle {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    inline-size: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 1.12rem;
+}
+.password-toggle:hover { background: var(--accent-tint); color: var(--accent); }
+.password-toggle:focus-visible { outline-offset: -3px; }
+.password-toggle .bi { line-height: 1; }
+
 .notice, .page-shell > #feedback, .page-shell > #empty {
     display: flex;
     align-items: center;
@@ -511,10 +529,6 @@ html:has(.details-panel[open]) { overflow: hidden; scrollbar-gutter: stable; }
     .details-panel-footer { padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
 }
 
-.home-intro { padding-block: clamp(2rem, 8vw, 6rem); }
-.home-intro p { max-width: 46ch; margin: .9rem 0 1.4rem; color: var(--muted); }
-.home-intro .btn-secondary { border-color: transparent; background: transparent; }
-.home-intro .btn-secondary:hover { background: var(--accent-tint); }
 
 .dashboard-page > h1 { margin-bottom: -.5rem; }
 .dashboard-page > #account-status { margin-bottom: .35rem; }

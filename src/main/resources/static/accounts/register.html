@@ -4,9 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Create an account | IMS</title>
-    <link rel="stylesheet" href="/css/style.css?v=blue">
+    <link rel="stylesheet" href="/css/style.css?v=password-toggle">
     <script type="module" src="/js/shell.js?v=prototype-1"></script>
     <script type="module" src="/js/registration.js?v=prototype-1"></script>
+    <script type="module" src="/js/password-toggle.js"></script>
 </head>
 <body data-layout="public">
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -79,7 +80,7 @@
             </fieldset>
             <div class="field">
                 <label for="password">Password</label>
-                <input id="password" name="password" type="password" autocomplete="new-password" required aria-describedby="password-error">
+                <input id="password" name="password" type="password" autocomplete="new-password" required aria-describedby="password-error" data-password-toggle>
                 <span id="password-error" class="field-error"></span>
             </div>
             <ul id="registration-errors" class="field-error" aria-live="polite" hidden></ul>

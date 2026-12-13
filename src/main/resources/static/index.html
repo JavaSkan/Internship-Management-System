@@ -3,22 +3,40 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="The internship workspace for students, companies, and universities.">
     <title>Internship Management System</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
+    <link rel="stylesheet" href="/css/home.css?v=blue">
     <script type="module" src="/js/shell.js?v=prototype-1"></script>
 </head>
-<body data-layout="public">
+<body class="home-page" data-layout="public">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header id="site-header" class="site-header"></header>
-    <main class="page-shell" id="main-content">
-        <section class="home-intro">
-            <h1>Internship Management System</h1>
-            <p>Browse internship offers, follow applications, and manage placements in one workspace.</p>
-            <div class="actions">
+    <main class="home-main" id="main-content">
+        <section class="home-hero" aria-labelledby="home-title">
+            <p class="home-product">Internship Management System</p>
+            <h1 id="home-title">Find an internship.<br><span>Make it count.</span></h1>
+            <div class="home-squiggle" aria-hidden="true"></div>
+            <p class="home-summary">Browse offers, track your applications, and manage placements in one workspace for students, companies, and universities.</p>
+            <div class="actions home-actions">
                 <a class="btn" id="home-sign-in" href="/accounts/login.html">Sign in</a>
                 <a class="btn btn-secondary" href="/accounts/register.html">Create an account</a>
             </div>
         </section>
+        <ul class="home-audiences" aria-label="Who uses IMS">
+            <li>
+                <i class="bi bi-mortarboard" aria-hidden="true"></i>
+                <div><h2>Students</h2><p>Find opportunities and follow each application from submission to decision.</p></div>
+            </li>
+            <li>
+                <i class="bi bi-briefcase" aria-hidden="true"></i>
+                <div><h2>Companies</h2><p>Publish internship offers, review candidates, and manage placements.</p></div>
+            </li>
+            <li>
+                <i class="bi bi-building" aria-hidden="true"></i>
+                <div><h2>Universities</h2><p>Verify students and review internships for your institution.</p></div>
+            </li>
+        </ul>
     </main>
 </body>
 </html>

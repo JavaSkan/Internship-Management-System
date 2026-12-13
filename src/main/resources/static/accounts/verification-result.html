@@ -7,21 +7,20 @@
     <title>Email verification | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
     <script type="module" src="/js/shell.js?v=prototype-1"></script>
-    <script type="module" src="/js/account.js?v=prototype-1"></script>
+    <script type="module" src="/js/account.js?v=verification-confirmation"></script>
 </head>
 <body data-layout="public">
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header id="site-header" class="site-header"></header>
     <main class="page-shell auth-page" id="main-content">
-        <h1>Email verification</h1>
+        <h1 id="verification-title" tabindex="-1">Email verification</h1>
         <p id="feedback" role="status" hidden></p>
-        <section class="panel">
-            <h2 id="verification-title">Check your inbox</h2>
-            <p id="verification-message">Open the link in your verification email.</p>
+        <section class="panel" aria-labelledby="verification-title">
+            <p id="verification-message" role="status" hidden>Open the link in your verification email.</p>
             <button id="verify-email" type="button" hidden>Verify email</button>
-            <a href="/accounts/login.html">Continue to sign in</a>
+            <a id="verification-sign-in" href="/accounts/login.html" hidden>Continue to sign in</a>
         </section>
-        <form id="verification-resend" class="panel form-grid" method="dialog">
+        <form id="verification-resend" class="panel form-grid" method="dialog" hidden>
             <div class="field">
                 <label for="email">Registered email address</label>
                 <input id="email" name="email" type="email" required aria-describedby="email-error">
@@ -29,6 +28,7 @@
             </div>
             <div><button type="submit">Send a new link</button></div>
         </form>
+        <noscript><p>Enable JavaScript to verify your email or request a new link.</p></noscript>
     </main>
 </body>
 </html>

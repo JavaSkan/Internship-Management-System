@@ -140,7 +140,7 @@ export async function livePageData(load) {
 export function fillForm(values = {}) {
     for (const [name, value] of Object.entries(values)) {
         const field = document.querySelector(`[name="${CSS.escape(name)}"]`);
-        if (field && field.type !== "password" && field.type !== "file" && !Array.isArray(value)) {
+        if (field && !field.matches('input[type="password"], input[type="file"], [data-password-toggle]') && !Array.isArray(value)) {
             field.value = value;
         }
     }
