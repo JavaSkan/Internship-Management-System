@@ -311,6 +311,32 @@ The account entity methods in the class diagram keep their declared parameters, 
 
 Two recruiter declarations still need a contract decision. `createOffer()` has no input for the offer details required by SD08. The implemented publication control accepts OfferDetails. `viewStudentProfile(Student)` returns void and supplies no application identity for scoped profile access. The implemented application details flow returns the authorized profile for an application ID.
 
+## SD05 REST API
+
+Sign in at `POST /api/auth/login` and keep the Spring Security session and CSRF cookies. The API resolves the current organization from the session and checks current administrator ownership. Applicant UUIDs come from the list. Requests have no administrator or organization ID field.
+
+| Method and path | Request | Success |
+| --- | --- | --- |
+| GET `/api/institutional-verification/requests` | No body | 200, JSON array of `{"userId":"<uuid>","firstName":"Ada","lastName":"Lovelace"}`. Empty lists return `[]`. |
+| GET `/api/institutional-verification/requests/{userId}` | Applicant UUID in path | 200, `{"firstName":"Ada","lastName":"Lovelace","email":"ada@example.test","phoneNumber":"1234"}`. Phone may be null. |
+| GET `/api/institutional-verification/csrf` | No body | 200, `{"headerName":"X-XSRF-TOKEN","token":"<token>"}`. |
+| POST `/api/institutional-verification/requests/{userId}/decision` | `Content-Type: application/json`, CSRF header from the previous endpoint, and `{"decision":"ACCEPT"}` or `{"decision":"REJECT"}` | 204, empty body. Refresh the pending list after success. |
+
+Errors return JSON with `code` and `message`, for example `{"code":"REQUEST_NOT_FOUND","message":"Pending institutional verification request was not found."}`. Use the code to drive the UI.
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` | Invalid UUID, malformed JSON, missing decision or a decision other than uppercase ACCEPT or REJECT. |
+| 401 | `AUTHENTICATION_REQUIRED` | No authenticated session or the session's account status changed. Sign in again. |
+| 403 | `FORBIDDEN`, `INVALID_CSRF_TOKEN` | Wrong role, access level or current administrator, or missing/invalid CSRF header. A POST can fail CSRF before authentication. Obtain a fresh token after signing in. |
+| 404 | `REQUEST_NOT_FOUND` | Applicant is missing, outside the administrator's scope, or no longer pending. |
+| 409 | `DECISION_CONFLICT` | A request that passed validation became ineligible before the decision was applied. Reload the pending list. |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | The decision body requires JSON. |
+| 500 | `INTERNAL_ERROR` | An unexpected error occurred while processing the request. |
+| 503 | `DEPENDENCY_UNAVAILABLE` | Required organization or notification integration is unavailable. |
+
+The REST API and the organization dashboard share the same eligibility checks and decision transaction. An eligible applicant has a verified email, a pending account, and an existing-organization registration and membership that match the current administrator's organization. The decision locks the applicant, records the outcome through the account status and verification notification, and removes the completed review request in one transaction. Existing student and recruiter sessions expire after an institutional status change.
+
 ## Source references
 
 All supplied from the [project Drive folder](https://drive.google.com/drive/folders/1pE20v5qYJOkaHJVAxrQJ4T5K95rM9sm5); retrieved 2026-12-11. Use diagram page IDs/names to locate rules.

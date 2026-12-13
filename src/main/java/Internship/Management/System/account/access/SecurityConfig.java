@@ -2,12 +2,10 @@ package Internship.Management.System.account.access;
 
 import Internship.Management.System.account.UserRepository;
 import Internship.Management.System.account.UserType;
+import Internship.Management.System.organization.InstitutionalVerificationController;
+import Internship.Management.System.organization.InstitutionalVerificationError;
 import jakarta.servlet.DispatcherType;
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.io.IOException;
 import java.util.function.Predicate;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
@@ -22,15 +20,15 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
 import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
-import org.springframework.web.filter.OncePerRequestFilter;
 
 import static Internship.Management.System.account.UserType.*;
 import static Internship.Management.System.account.access.AccessLevel.*;
@@ -82,6 +80,10 @@ public class SecurityConfig {
         var applicationReviewers = access(login, account ->
                 (account.role() == COMPANY_RECRUITER && account.level() == FULL_ROLE_ACCESS)
                 || (account.role() == UNIVERSITY_ADMIN && account.level() == ADMINISTRATION));
+        var institutionalApi = PathPatternRequestMatcher.withDefaults()
+                .matcher(InstitutionalVerificationController.BASE_PATH + "/**");
+        String requests = InstitutionalVerificationController.REQUESTS_PATH;
+        var defaultDenied = new AccessDeniedHandlerImpl();
 
         return http.authenticationManager(attempt -> {
                     if (!(attempt.getCredentials() instanceof String password)
@@ -93,10 +95,19 @@ public class SecurityConfig {
                 .csrf(CsrfConfigurer::spa)
                 .requestCache(RequestCacheConfigurer::disable)
                 .sessionManagement(session -> session.maximumSessions(-1).sessionRegistry(sessions)
-                        .expiredSessionStrategy(event -> event.getResponse().sendError(HttpServletResponse.SC_UNAUTHORIZED)))
-                .addFilterBefore(new RevokedAccountFilter(users), AuthorizationFilter.class)
+                        .expiredSessionStrategy(event -> {
+                            if (institutionalApi.matches(event.getRequest())) {
+                                InstitutionalVerificationError.AUTHENTICATION_REQUIRED.writeTo(event.getResponse());
+                            } else {
+                                event.getResponse().sendError(HttpServletResponse.SC_UNAUTHORIZED);
+                            }
+                        }))
+                .addFilterBefore(new AccountStatusSessionFilter(users, institutionalApi), AuthorizationFilter.class)
                 .authorizeHttpRequests(rules -> rules
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.GET, requests, requests + "/{userId}",
+                                InstitutionalVerificationController.CSRF_PATH).access(admin)
+                        .requestMatchers(HttpMethod.POST, requests + "/{userId}/decision").access(admin)
                         .requestMatchers(HttpMethod.GET, PUBLIC_PAGES).permitAll()
                         .requestMatchers(HttpMethod.HEAD, PUBLIC_PAGES).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf",
@@ -141,8 +152,24 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/universities/{universityId}/reposts",
                                 "/universities/{universityId}/reposts/{offerId}/remove").access(universityAdmin)
                         .anyRequest().denyAll())
-                .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, error) ->
-                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED)))
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint((request, response, error) -> {
+                            if (institutionalApi.matches(request)) {
+                                InstitutionalVerificationError.AUTHENTICATION_REQUIRED.writeTo(response);
+                            } else {
+                                response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+                            }
+                        })
+                        .accessDeniedHandler((request, response, error) -> {
+                            if (institutionalApi.matches(request)) {
+                                var apiError = error instanceof CsrfException
+                                        ? InstitutionalVerificationError.INVALID_CSRF_TOKEN
+                                        : InstitutionalVerificationError.FORBIDDEN;
+                                apiError.writeTo(response);
+                            } else {
+                                defaultDenied.handle(request, response, error);
+                            }
+                        }))
                 .formLogin(form -> form.loginPage("/accounts/login.html").loginProcessingUrl("/api/auth/login")
                         .successHandler((request, response, authentication) -> response.setStatus(HttpServletResponse.SC_NO_CONTENT))
                         .failureHandler((request, response, error) -> response.sendError(HttpServletResponse.SC_UNAUTHORIZED)))
@@ -166,25 +193,4 @@ public class SecurityConfig {
         };
     }
 
-    private static class RevokedAccountFilter extends OncePerRequestFilter {
-        private final UserRepository users;
-        private final SecurityContextLogoutHandler logout = new SecurityContextLogoutHandler();
-
-        RevokedAccountFilter(UserRepository users) {
-            this.users = users;
-        }
-
-        @Override
-        protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-                throws ServletException, IOException {
-            var authentication = SecurityContextHolder.getContext().getAuthentication();
-            if (authentication != null && authentication.getPrincipal() instanceof AccountPrincipal account
-                    && !users.existsByUserIdAndEmailVerifiedTrue(account.getUserId())) {
-                logout.logout(request, response, authentication);
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
-                return;
-            }
-            chain.doFilter(request, response);
-        }
-    }
 }

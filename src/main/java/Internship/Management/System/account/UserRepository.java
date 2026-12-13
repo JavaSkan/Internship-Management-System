@@ -7,7 +7,8 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User, UUID> {
     boolean existsByEmailIgnoreCase(String email);
     Optional<User> findByEmailIgnoreCase(String email);
-    boolean existsByUserIdAndEmailVerifiedTrue(UUID userId);
+    @Query("select u.accountStatus from User u where u.userId = :userId and u.emailVerified = true")
+    Optional<AccountStatus> findVerifiedAccountStatus(UUID userId);
     @Query(value = "select user_id from ims_users where user_id = :id for update", nativeQuery = true)
     Optional<UUID> lockUser(UUID id);
     @Query("""
