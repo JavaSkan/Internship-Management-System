@@ -1,5 +1,6 @@
 import { feedback, fillForm, livePageData, recordItem, setText, unavailableAction } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
+import { confirmAccountDeletion } from "./account-deletion.js?v=sd20-1";
 
 const view = document.querySelector('[data-required-record="organization"]');
 const form = document.getElementById("organization-form");
@@ -111,7 +112,20 @@ if (directory && data.organizationMembers) {
     emptyDirectory.hidden = data.organizationMembers.length > 0;
     for (const member of data.organizationMembers) {
         const row = recordItem(member.name, [member.accountType, member.email, member.status],
-            [unavailableAction("Delete account", "M1")]);
+            [action("Delete account", async () => {
+                feedback("");
+                const status = await confirmAccountDeletion(member.id,
+                    `Permanently delete the IMS account for ${member.name} (${member.email})? This cannot be undone.`);
+                if (!status) return;
+
+                row.remove();
+                emptyDirectory.hidden = directory.children.length > 0;
+                members.querySelector(`[data-member-id="${CSS.escape(member.id)}"]`)?.remove();
+                document.getElementById("empty").hidden = members.children.length > 0;
+                feedback(status === "PENDING"
+                    ? `The account for ${member.name} is disabled while file deletion completes.`
+                    : `The account for ${member.name} was deleted.`);
+            })]);
         directory.append(row);
     }
 }

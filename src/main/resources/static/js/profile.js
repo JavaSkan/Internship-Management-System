@@ -1,9 +1,11 @@
 import { requestJson } from "./api.js?v=prototype-1";
-import { feedback, fillForm, livePageData, unavailableAction } from "./page.js?v=prototype-1";
+import { feedback, fillForm, livePageData } from "./page.js?v=prototype-1";
+import { confirmAccountDeletion } from "./account-deletion.js?v=sd20-1";
 
 const profileForm = document.getElementById("profile-form");
 const passwordForm = document.getElementById("password-form");
 const signOut = document.getElementById("sign-out");
+const deleteAccount = document.getElementById("delete-account");
 async function submit(control, message, action) {
     control.disabled = true;
     feedback(message);
@@ -42,10 +44,29 @@ signOut.addEventListener("click", () => submit(signOut, "Signing out…", async 
     location.assign("/accounts/login.html");
 }));
 
+deleteAccount.addEventListener("click", async () => {
+    deleteAccount.disabled = true;
+    feedback("");
+    try {
+        const status = await confirmAccountDeletion("me", "Permanently delete your IMS account? This cannot be undone.");
+        if (!status) return;
+
+        profileForm.reset();
+        passwordForm.reset();
+        document.getElementById("main-content").dataset.hasRecord = "false";
+        document.getElementById("workspace-navigation")?.remove();
+        location.replace("/accounts/login.html?" + new URLSearchParams({ accountDeletion: status }));
+    } catch (error) {
+        feedback(error.message);
+    } finally {
+        deleteAccount.disabled = false;
+    }
+});
+
 const data = await livePageData(async () => ({ profile: await requestJson("/api/profile") }));
 if (data.profile) {
     fillForm(data.profile);
     passwordForm.hidden = false;
     signOut.hidden = false;
-    signOut.after(unavailableAction("Delete account", "M1"));
+    deleteAccount.hidden = false;
 }

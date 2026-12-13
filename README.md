@@ -48,6 +48,8 @@ and click **Test connection** to display the response from Spring Boot.
    directory used for document uploads. The default is `.ims/documents` under the
    running user's home directory.
 
+See the [SD20 REST API contract](docs/SD20_REST_API.md) for frontend integration.
+
 ## Project layout
 
 Spring Boot serves HTML, CSS, vanilla JavaScript and REST APIs from one origin.
