@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Publish an offer | IMS</title>
+    <title>Offer form | IMS</title>
     <link rel="stylesheet" href="/css/style.css?v=blue">
     <script type="module" src="/js/shell.js?v=prototype-1"></script>
     <script type="module" src="/js/offer.js?v=prototype-1"></script>
@@ -12,9 +12,9 @@
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header id="site-header" class="site-header"></header>
     <main class="page-shell" id="main-content">
-        <h1 id="offer-form-title">Publish an offer</h1>
+        <h1 id="offer-form-title" data-variant-pending>Publish an offer</h1>
         <p id="feedback" role="status" hidden></p>
-        <form id="offer-publication" class="panel form-grid" method="dialog">
+        <form id="offer-publication" class="panel form-grid" method="dialog" hidden>
             <div class="field">
                 <label for="title">Internship title</label>
                 <input id="title" name="title" type="text" required aria-describedby="title-error">

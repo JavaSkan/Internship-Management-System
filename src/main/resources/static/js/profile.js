@@ -2,6 +2,7 @@ import { requestJson } from "./api.js?v=prototype-1";
 import { feedback, fillForm, livePageData } from "./page.js?v=prototype-1";
 import { deleteAccount } from "./account-deletion.js";
 import { showAvatar } from "./avatar.js";
+import { pulseSuccess } from "./motion.js";
 
 const profileForm = document.getElementById("profile-form");
 const passwordForm = document.getElementById("password-form");
@@ -51,6 +52,7 @@ async function updatePicture(control, suffix, body, success) {
         refreshPicture();
         document.dispatchEvent(new CustomEvent("profilepicturechange"));
         pictureFeedback(success, true);
+        pulseSuccess(avatar);
     }, pictureFeedback);
     savePicture.disabled = removePicture.disabled = false;
 }
@@ -69,13 +71,15 @@ removePicture.addEventListener("click", () => updatePicture(removePicture, "/rem
 profileForm.addEventListener("submit", event => {
     event.preventDefault();
     const { firstName, lastName, phoneNumber } = Object.fromEntries(new FormData(profileForm));
-    submit(profileForm.querySelector('button[type="submit"]'), "Saving profile…", async () => {
+    const button = profileForm.querySelector('button[type="submit"]');
+    submit(button, "Saving profile…", async () => {
         const profile = await requestJson("/api/profile", { method: "POST", body: { firstName, lastName, phoneNumber } });
         fillForm(profile);
         name = `${profile.firstName} ${profile.lastName}`;
         refreshPicture();
         feedback("Profile saved.");
         document.getElementById("feedback").classList.add("feedback-success");
+        pulseSuccess(button);
     });
 });
 

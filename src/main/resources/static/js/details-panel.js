@@ -1,3 +1,5 @@
+import { addEdgeResistance } from "./motion.js";
+
 export function attachDetailsPanel(views) {
     const dialog = document.createElement("dialog");
     dialog.className = "details-panel";
@@ -7,13 +9,15 @@ export function attachDetailsPanel(views) {
             <h2 id="details-panel-title"></h2>
             <button class="btn-secondary" type="button" autofocus>Close</button>
         </header>
-        <div class="details-panel-content"></div>
+        <div class="details-panel-content"><div class="details-panel-body"></div></div>
         <footer class="details-panel-footer"><a class="btn btn-secondary" href="#">Open full page</a></footer>`;
     document.body.append(dialog);
 
     const heading = dialog.querySelector("h2");
     const close = dialog.querySelector("button");
     const content = dialog.querySelector(".details-panel-content");
+    const body = content.querySelector(".details-panel-body");
+    addEdgeResistance(content, body);
     const fullPage = dialog.querySelector(".details-panel-footer a");
     let opener;
     let closing = false;
@@ -24,7 +28,7 @@ export function attachDetailsPanel(views) {
         const view = panel && Object.hasOwn(views, panel.path) ? views[panel.path] : null;
         if (!view) {
             if (dialog.open) dialog.close();
-            content.replaceChildren();
+            body.replaceChildren();
             if (opener?.isConnected) opener.focus({ preventScroll: true });
             else if (opener) {
                 const title = document.querySelector("main h1");
@@ -42,9 +46,6 @@ export function attachDetailsPanel(views) {
         url.search = panel.query ?? "";
         url.searchParams.set("id", panel.id);
         fullPage.href = url.pathname + url.search;
-        const body = document.createElement("div");
-        body.className = "details-panel-body";
-        content.replaceChildren(body);
         content.scrollTop = 0;
         if (!dialog.open) dialog.showModal();
         function load() {
@@ -53,7 +54,13 @@ export function attachDetailsPanel(views) {
             status.className = "notice";
             status.textContent = "Loading…";
             body.replaceChildren(status);
-            view.render(body, panel.id, new URLSearchParams(panel.query)).catch(error => {
+            // Each request renders into its own body so an older response cannot replace the selected record.
+            const record = document.createElement("div");
+            record.className = "details-panel-body";
+            view.render(record, panel.id, new URLSearchParams(panel.query)).then(() => {
+                if (status.parentNode === body) status.replaceWith(record);
+            }).catch(error => {
+                if (status.parentNode !== body) return;
                 status.textContent = error.message;
                 status.classList.add("notice-error");
                 const retry = document.createElement("button");

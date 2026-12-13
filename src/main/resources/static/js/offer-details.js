@@ -1,5 +1,6 @@
 import { requestJson } from "./api.js?v=prototype-1";
 import { detailsLink, renderDetailTextCards, statusLabel } from "./page.js?v=prototype-1";
+import { pulseSuccess } from "./motion.js";
 
 export const offerDetailsPath = "/offers/details.html";
 
@@ -19,11 +20,24 @@ export function renderOffer(container, offer) {
     const id = offer.id;
     container.innerHTML = `
         <header class="record-heading"><h2></h2><p class="supporting-text"></p><span class="status-chip"></span></header>
-        <p class="notice" role="status" hidden></p>
         <div class="actions"></div>
         <dl class="record-details"></dl>
         <div class="detail-text-cards"></div>
-        <section class="panel offer-management" hidden><h3>Manage offer</h3><div class="actions"></div></section>`;
+        <section class="panel offer-management" hidden>
+            <h3>Manage offer</h3>
+            <div class="actions"></div>
+            <details class="destructive-disclosure">
+                <summary>Remove offer</summary>
+                <div>
+                    <p>Offers with applications are archived.</p>
+                    <div class="actions">
+                        <button type="button" class="btn-danger">Confirm removal</button>
+                        <button type="button" class="btn-secondary">Cancel</button>
+                    </div>
+                </div>
+            </details>
+        </section>
+        <p class="notice" role="status" hidden></p>`;
     container.querySelector("h2").textContent = offer.title;
     container.querySelector(".supporting-text").textContent = [offer.companyName, offer.location].filter(Boolean).join(" · ");
     const status = container.querySelector(".status-chip");
@@ -66,23 +80,22 @@ export function renderOffer(container, offer) {
         change.type = "button";
         change.className = "btn-secondary";
         change.textContent = offer.status === "OPEN" ? "Close offer" : "Reopen offer";
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.className = "btn-danger";
-        remove.textContent = "Remove offer";
-        controls.append(edit, change, remove);
+        const removal = management.querySelector("details");
+        const [remove, cancel] = removal.querySelectorAll("button");
+        controls.append(edit, change);
         change.addEventListener("click", () => update(offer.status === "OPEN" ? "close" : "reopen"));
-        remove.addEventListener("click", () => {
-            if (window.confirm("Remove this offer? Offers with applications are archived.")) update("delete");
+        remove.addEventListener("click", () => update("delete"));
+        cancel.addEventListener("click", () => {
+            removal.open = false;
+            removal.querySelector("summary").focus();
         });
 
         async function update(action) {
             const notice = container.querySelector("[role=status]");
-            change.disabled = remove.disabled = true;
-            edit.hidden = true;
+            change.disabled = remove.disabled = cancel.disabled = true;
             notice.hidden = false;
             notice.classList.remove("notice-error", "feedback-success");
-            notice.textContent = "Updating offer…";
+            notice.textContent = action === "delete" ? "Removing offer…" : "Updating offer…";
             try {
                 await requestJson("/api/auth/csrf");
                 const removing = action === "delete";
@@ -93,6 +106,8 @@ export function renderOffer(container, offer) {
                     management.hidden = true;
                     offer.status = result;
                     notice.textContent = result === "ARCHIVED" ? "Offer archived." : "Offer removed.";
+                    notice.tabIndex = -1;
+                    notice.focus();
                 } else {
                     offer.status = result.status;
                     change.textContent = offer.status === "OPEN" ? "Close offer" : "Reopen offer";
@@ -100,13 +115,13 @@ export function renderOffer(container, offer) {
                 }
                 showStatus();
                 notice.classList.add("feedback-success");
+                pulseSuccess(status);
                 document.dispatchEvent(new CustomEvent("offerchange", { detail: { id, status: offer.status, removed: removing } }));
             } catch (error) {
                 notice.textContent = error.message;
                 notice.classList.add("notice-error");
             } finally {
-                change.disabled = remove.disabled = false;
-                edit.hidden = false;
+                change.disabled = remove.disabled = cancel.disabled = false;
             }
         }
     }

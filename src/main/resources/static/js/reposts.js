@@ -33,7 +33,7 @@ function render(page) {
 async function update(button, suffix, body, success) {
     if (busy) return;
     busy = button.disabled = true;
-    feedback("");
+    feedback(body ? "Reposting offer…" : "Removing repost…");
     try {
         await requestJson("/api/auth/csrf");
         await requestJson("/universities/" + universityId + "/reposts" + suffix, { method: "POST", body });

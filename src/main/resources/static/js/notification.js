@@ -9,7 +9,7 @@ const data = await livePageData(async () => {
 });
 if (list) {
     const notifications = data.notifications || [];
-    document.getElementById("empty").hidden = notifications.length > 0;
+    document.getElementById("empty").hidden = !data.notifications || notifications.length > 0;
     for (const notification of notifications) {
         const link = detailsLink("/notifications/details.html", notification.id, notification.title);
         list.append(recordItem(link, [notification.createdAt, !notification.read && "Unread"]));

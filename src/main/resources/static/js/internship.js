@@ -31,7 +31,7 @@ if (list) {
         row.dataset.internshipId = internship.id;
         list.append(row);
     }
-    empty.hidden = list.childElementCount > 0;
+    empty.hidden = !data.internships || list.childElementCount > 0;
     document.addEventListener("internshipchange", ({ detail }) => {
         const row = list.querySelector(`[data-internship-id="${CSS.escape(String(detail.id))}"]`);
         if (!row) return;

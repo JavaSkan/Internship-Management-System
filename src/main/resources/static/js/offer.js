@@ -1,6 +1,7 @@
-import { addOption, detailsLink, feedback, fillForm, livePageData, recordItem, setText, statusLabel } from "./page.js?v=prototype-1";
+import { addOption, detailsLink, feedback, fillForm, livePageData, recordItem, showPageVariant, statusLabel } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
 import { applicationUrl, offerDetailsPath, renderOffer } from "./offer-details.js";
+import { pulseSuccess } from "./motion.js";
 
 const endpoint = "/api/offers";
 const search = document.querySelector("form[role=search]");
@@ -34,21 +35,21 @@ if (search) {
     }
     fillForm({ q: criteria.get("q") || "", location: criteria.get("location") || "", mode: criteria.get("mode") || "" });
     const offers = data.offers || [];
-    const heading = document.getElementById("offers-heading");
+    let heading;
     const empty = document.getElementById("empty");
     if (data.role === "COMPANY_RECRUITER") {
-        heading.textContent = "Assigned offers";
+        heading = "Assigned offers";
         empty.textContent = "No assigned offers found.";
     }
     if (data.role === "COMPANY_ADMIN") {
-        heading.textContent = "Company offers";
+        heading = "Company offers";
         empty.textContent = "No company offers found.";
-        await setupReassignment();
     }
     const publish = document.getElementById("publish-offer");
     publish.hidden = !data.canPublish;
     publish.href = "/offers/form.html";
-    document.getElementById("empty").hidden = offers.length > 0;
+    showPageVariant("offers-heading", heading);
+    empty.hidden = !data.offers || offers.length > 0;
     for (const offer of offers) {
         const title = offer.id == null ? offer.title : detailsLink(offerDetailsPath, offer.id, offer.title);
         const status = document.createElement("span");
@@ -72,6 +73,7 @@ if (search) {
         chip.dataset.status = detail.status;
         chip.textContent = statusLabel(detail.status);
     });
+    if (data.role === "COMPANY_ADMIN") await setupReassignment();
 }
 if (details && data.offer) renderOffer(details, data.offer);
 
@@ -87,10 +89,12 @@ function applyLink(offer) {
 if (publication) {
     const button = publication.querySelector('button[type="submit"]');
     const fields = document.getElementById("publication-fields");
+    showPageVariant("offer-form-title", requestedId !== null ? "Edit offer" : undefined);
+    document.title = document.getElementById("offer-form-title").textContent + " | IMS";
+    feedback(requestedId !== null ? "Loading offer…" : "Checking publishing access…");
     try {
         if (offerUrl) {
             const management = await requestJson(offerUrl + "/management");
-            setText("offer-form-title", "Edit offer");
             fillForm(management.offer);
             publication.elements.startDate.readOnly = management.datesLocked;
             publication.elements.endDate.readOnly = management.datesLocked;
@@ -103,7 +107,8 @@ if (publication) {
                 throw new Error("Only an active company recruiter can publish an offer.");
             }
         }
-        fields.hidden = fields.disabled = button.disabled = false;
+        publication.hidden = fields.hidden = fields.disabled = button.disabled = false;
+        feedback("");
     } catch (error) {
         feedback(error.message);
     }
@@ -111,7 +116,7 @@ if (publication) {
         event.preventDefault();
         if (button.disabled) return;
         const body = Object.fromEntries(new FormData(publication));
-        await perform(button, async () => {
+        await perform(button, offerUrl ? "Saving offer…" : "Publishing offer…", async () => {
             const offer = await post(offerUrl ? offerUrl + "/edit" : endpoint, body);
             location.assign("/offers/details.html?id=" + encodeURIComponent(id ?? offer.id));
         });
@@ -149,10 +154,12 @@ async function setupReassignment() {
                 feedback("Select at least one offer.");
                 return;
             }
-            perform(form.querySelector("button"), async () => {
+            const button = form.querySelector("button");
+            perform(button, "Reassigning offers…", async () => {
                 await post(endpoint + "/reassign", { offerIds: selected, targetRecruiterId: target.value });
                 form.reset();
                 feedback("Offers reassigned.");
+                pulseSuccess(button);
             });
         });
     } catch (error) {
@@ -165,9 +172,10 @@ async function post(url, body) {
     return requestJson(url, { method: "POST", body });
 }
 
-async function perform(button, operation) {
+async function perform(button, waiting, operation) {
+    if (button.disabled) return;
     button.disabled = true;
-    feedback("");
+    feedback(waiting);
     try {
         await operation();
     } catch (error) {

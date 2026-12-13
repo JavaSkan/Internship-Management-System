@@ -11,6 +11,15 @@ export function setText(id, value) {
     document.getElementById(id).textContent = value ?? "—";
 }
 
+export function showPageVariant(id, text) {
+    const heading = document.getElementById(id);
+    if (text && text !== heading.textContent) {
+        heading.textContent = text;
+        heading.classList.add("variant-reveal");
+    }
+    heading.removeAttribute("data-variant-pending");
+}
+
 export function addOption(select, value, text) {
     select.add(new Option(text, String(value)));
 }

@@ -139,7 +139,9 @@ export function renderApplication(container, data, message = "") {
             if (action === "withdraw" && !window.confirm("Withdraw this application?")) return;
             const buttons = actions.querySelectorAll("button");
             buttons.forEach(control => { control.disabled = true; });
-            notice.hidden = true;
+            notice.classList.remove("notice-error");
+            notice.textContent = action === "withdraw" ? "Withdrawing application…" : "Confirming acceptance…";
+            notice.hidden = false;
             let saved = false;
             try {
                 await requestJson("/api/auth/csrf");

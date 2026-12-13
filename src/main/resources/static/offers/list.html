@@ -16,7 +16,7 @@
         <p id="feedback" role="status" hidden></p>
         <a id="followed-companies-link" href="/companies/following.html" hidden>Followed companies</a>
         <a class="btn" id="publish-offer" href="/offers/form.html" hidden>Publish an offer</a>
-        <form class="panel search-panel" role="search" method="get" action="/offers/list.html">
+        <form class="panel search-panel" role="search" method="get" action="/offers/list.html" hidden>
             <div class="search-fields">
                 <div class="field">
                     <label for="q">Keyword</label>
@@ -38,8 +38,8 @@
             </div>
             <div class="actions"><button>Search</button><a href="/offers/list.html">Clear filters</a></div>
         </form>
-        <h2 id="offers-heading">Open offers</h2>
-        <p id="empty">No open offers found.</p>
+        <h2 id="offers-heading" data-variant-pending>Open offers</h2>
+        <p id="empty" hidden>No open offers found.</p>
         <ul class="record-list" id="offers" data-results></ul>
         <form class="panel form-grid" id="offer-reassignment" method="dialog" hidden>
             <h2>Reassign offers</h2>

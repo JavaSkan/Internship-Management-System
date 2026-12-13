@@ -1,6 +1,7 @@
-import { feedback, fillForm, livePageData, recordItem, setText, statusLabel } from "./page.js?v=prototype-1";
+import { feedback, fillForm, livePageData, recordItem, setText, showPageVariant, statusLabel } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
 import { deleteAccount } from "./account-deletion.js";
+import { pulseSuccess } from "./motion.js";
 
 const view = document.querySelector('[data-required-record="organization"]');
 const form = document.getElementById("organization-form");
@@ -8,6 +9,10 @@ const editing = new URLSearchParams(location.search).get("mode") === "edit";
 const members = document.getElementById("members");
 const directory = document.getElementById("member-directory");
 const successors = document.getElementById("successors");
+if (form) {
+    showPageVariant("organization-form-title", editing ? "Edit organization" : undefined);
+    document.title = document.getElementById("organization-form-title").textContent + " | IMS";
+}
 const data = await livePageData(async () => {
     if (members) {
         const [pending, organizationMembers] = await Promise.all([
@@ -81,8 +86,7 @@ if (form) {
     const company = editing ? data.organization?.type === "Company" : data.isCompany === true;
     document.getElementById("organization-industry").hidden = form.elements.industry.disabled = !company;
     if (editing) {
-        setText("organization-form-title", "Edit organization");
-        form.querySelector('button[type="submit"]').textContent = "Save organization";
+        button.textContent = "Save organization";
     }
     form.addEventListener("submit", async event => {
         event.preventDefault();
@@ -113,13 +117,17 @@ function removeDecidedRow(row, list, message) {
     feedback(message);
 }
 
+if (data.members) document.getElementById("empty").hidden = data.members.length > 0;
 for (const member of data.members || []) {
-    document.getElementById("empty").hidden = true;
     const row = recordItem(member.name, [member.accountType, member.email], [["Approve", "ACTIVE"], ["Reject", "REJECTED"]].map(([label, decision]) => action(label, async () => {
+            feedback(label === "Approve" ? "Approving member…" : "Rejecting member…");
             await post("/organizations/member-requests/" + encodeURIComponent(member.id), { decision });
             removeDecidedRow(row, members, "Decision saved.");
             const status = directory?.querySelector(`[data-member-id="${CSS.escape(member.id)}"] .member-status`);
-            if (status) status.textContent = statusLabel(decision);
+            if (status) {
+                status.textContent = statusLabel(decision);
+                pulseSuccess(status);
+            }
         })));
     if (member.id) row.dataset.memberId = member.id;
     members.append(row);
@@ -151,8 +159,8 @@ if (directory && data.organizationMembers) {
         directory.append(row);
     }
 }
+if (data.successors) document.getElementById("empty").hidden = data.successors.length > 0;
 for (const successor of data.successors || []) {
-    document.getElementById("empty").hidden = true;
     const controls = [action(successor.universityCandidate ? "Accept transfer" : "Transfer administration", async () => {
         if (!window.confirm(`Transfer administration to ${successor.name}? Your current administrator account will be deleted.`)) return;
         feedback("Transferring administration…");

@@ -1,5 +1,5 @@
 import { addOption, detailsLink, feedback, fillForm, livePageData,
-    setText, statusLabel } from "./page.js?v=prototype-1";
+    setText, showPageVariant, statusLabel } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
 import { applicationDetailsPath, applicationsUrl as base, getApplication,
     renderApplication, requestApplication as request } from "./application-details.js";
@@ -25,16 +25,18 @@ if (list) {
     const empty = document.getElementById("empty");
     const acceptedOnly = params.get("acceptedOnly") === "true";
     const applications = data.applications || [];
+    let heading;
     if (university) {
-        setText("applications-heading", "University approvals");
+        heading = "University approvals";
         empty.textContent = "No applications are awaiting university approval.";
     } else if (recruiter) {
         empty.textContent = "No applications for your assigned offers.";
     } else if (role === "STUDENT") {
-        setText("applications-heading", acceptedOnly ? "Accepted applications" : "My applications");
+        heading = acceptedOnly ? "Accepted applications" : "My applications";
         if (acceptedOnly) empty.textContent = "No accepted applications are waiting for your confirmation.";
     }
-    document.getElementById("browse-offers").hidden = university || recruiter;
+    showPageVariant("applications-heading", heading);
+    document.getElementById("browse-offers").hidden = role !== "STUDENT";
     const filter = document.getElementById("application-filter");
     filter.hidden = data.userType !== "STUDENT";
     if (acceptedOnly) {
@@ -43,7 +45,7 @@ if (list) {
     }
     const party = university || recruiter ? "Student" : "Company";
     setText("application-party", party);
-    empty.hidden = applications.length > 0;
+    empty.hidden = !data.applications || applications.length > 0;
     list.closest("table").hidden = applications.length === 0;
     for (const application of applications) {
         const title = detailsLink(applicationDetailsPath, application.id, application.offerTitle || "Application " + application.id);
@@ -146,6 +148,7 @@ if (decisionForm && data.application) {
     const university = stage === "university";
     const decision = decisionForm.elements.decision;
     const reason = decisionForm.elements.reason;
+    const button = decisionForm.querySelector('button[type="submit"]');
     if (university) {
         const back = document.querySelector('a[href^="/applications/list.html"]');
         back.href = "/applications/list.html?stage=university";
@@ -156,16 +159,27 @@ if (decisionForm && data.application) {
     setText("review-summary", [data.application.offerTitle, data.application.studentName,
         data.application.companyName, statusLabel(data.application.status)].filter(Boolean).join(" · "));
     document.getElementById("review-details").href = detailsLink("/applications/details.html", data.application.id, "").href;
-    const reasonRequired = () => { reason.required = university && decision.value === "REJECT"; };
-    decision.addEventListener("change", reasonRequired);
-    reasonRequired();
+    function updateDecision() {
+        reason.required = university && decision.value === "REJECT";
+        button.disabled = !decision.value;
+        button.textContent = decision.value ? decision.selectedOptions[0].textContent : "Record decision";
+    }
+    decision.addEventListener("change", updateDecision);
+    updateDecision();
     decisionForm.hidden = !data.canReview;
-    decisionForm.addEventListener("submit", event => {
+    decisionForm.addEventListener("submit", async event => {
         event.preventDefault();
-        perform(decisionForm.querySelector("button"), async () => {
-            await request(detailUrl + "/decision", { method: "POST", body: { decision: decision.value, reason: reason.value } });
-            location.assign("/applications/details.html?id=" + encodeURIComponent(id));
-        });
+        if (button.disabled) return;
+        const body = { decision: decision.value, reason: reason.value };
+        decision.disabled = reason.disabled = true;
+        try {
+            await perform(button, async () => {
+                await request(detailUrl + "/decision", { method: "POST", body });
+                location.assign("/applications/details.html?id=" + encodeURIComponent(id));
+            });
+        } finally {
+            decision.disabled = reason.disabled = false;
+        }
     });
 }
 

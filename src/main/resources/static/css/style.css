@@ -30,6 +30,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
+[data-variant-pending] { visibility: hidden; }
 
 html { min-height: 100%; }
 body {
@@ -100,8 +101,8 @@ a:hover { color: var(--accent-hover); }
 .shell-actions > .shell-icon, .notification-bell, .sidebar-toggle, .theme-toggle {
     display: inline-grid;
     place-items: center;
-    width: 2.5rem;
-    min-height: 2.5rem;
+    width: 2.75rem;
+    min-height: 2.75rem;
     padding: 0;
     border-radius: var(--radius);
     font-size: 1.05rem;
@@ -200,10 +201,11 @@ a:hover { color: var(--accent-hover); }
     color: #f1f5ff;
     font-size: .8rem;
 }
-.sidebar-identity { display: grid; min-width: 0; line-height: 1.28; }
+.sidebar-identity { display: grid; gap: .2rem; min-width: 0; line-height: 1.28; }
 .sidebar-identity :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-identity strong { color: #f1f5ff; font-size: .84rem; }
-.sidebar-identity small { margin-top: .2rem; color: #b8c7e3; font-size: .74rem; }
+.sidebar-identity small { color: #b8c7e3; font-size: .74rem; }
+.sidebar-identity .sidebar-organization { color: var(--rail-text); }
 .sidebar-avatar, .profile-avatar { overflow: hidden; }
 .sidebar-avatar > img, .profile-avatar > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .page-shell {
@@ -236,12 +238,18 @@ a:hover { color: var(--accent-hover); }
 .panel > a, .panel > button { justify-self: start; }
 .panel > p { color: var(--muted); }
 .panel > :is(ul, ol, dl) { margin-block: 0; }
+.panel > :is(h2, h3) + p { margin-block-start: -.45rem; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .actions:empty, .record-list:empty, #documents:empty { display: none; }
+.destructive-disclosure { border-block-start: 1px solid var(--border); padding-block-start: .85rem; }
+.destructive-disclosure > summary { width: fit-content; min-height: 2.75rem; padding-block: .55rem; color: var(--error); font-weight: 650; cursor: pointer; }
+.destructive-disclosure:not([open]) > :not(summary) { display: none; }
+.destructive-disclosure .actions { margin-block-start: .65rem; }
+.document-delete:not(:first-child) { margin-inline-start: .55rem; }
 
 .form-grid, .field, .registration-fields { display: grid; gap: 1rem; min-width: 0; }
 .form-grid { max-width: 45rem; }
-.field { gap: .38rem; align-content: start; }
+.field { gap: .45rem; align-content: start; }
 .field-columns, .search-fields {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
@@ -249,6 +257,7 @@ a:hover { color: var(--accent-hover); }
 }
 .search-panel { max-width: none; }
 label, legend { font-size: .9rem; font-weight: 650; }
+.field > label, label.field, legend { line-height: 1.35; }
 fieldset {
     min-width: 0;
     margin: 0;
@@ -312,7 +321,6 @@ button:disabled { opacity: .55; cursor: default; }
     background: var(--surface);
     color: var(--accent);
 }
-.theme-toggle { padding-inline: .65rem; min-height: 2.3rem; font-size: .8rem; }
 .theme-toggle:hover, .btn-secondary:hover { color: var(--accent-hover); background: var(--accent-tint); }
 .btn-danger {
     color: var(--error);
@@ -398,6 +406,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .supporting-text { color: var(--muted); }
 .record-copy { white-space: pre-wrap; text-align: start; }
 .record-heading { display: grid; justify-items: start; gap: .55rem; }
+.record-heading > h2 + .supporting-text { margin-block-start: -.25rem; }
 .record-details dd { white-space: pre-wrap; }
 .status-chip:is([data-status="REJECTED"], [data-status="UNIVERSITY_REJECTED"], [data-status="CANCELLED"]) {
     background: var(--error-surface);
@@ -456,9 +465,11 @@ html:has(.details-panel[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .detail-text-cards { display: grid; gap: .75rem; }
 .detail-text-cards:empty { display: none; }
 .details-panel-body { display: grid; gap: 1rem; }
+.details-panel-body > section.panel + section.panel { margin-block-start: .25rem; }
 .details-panel-body > details > summary { font-weight: 650; cursor: pointer; }
 .details-panel-body > details[open] > summary { margin-bottom: .85rem; }
 .profile-picture-header, .company-heading { display: flex; align-items: center; gap: 1rem; }
+.profile-picture-header > :last-child { display: grid; gap: .25rem; }
 .company-heading button { margin-inline-start: auto; flex-shrink: 0; }
 .profile-avatar, .company-avatar {
     display: grid;
@@ -619,8 +630,21 @@ html:has(.details-panel[open]) { overflow: hidden; scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: no-preference) {
     button, .btn, .workspace-nav a { transition: background-color .12s ease, color .12s ease, border-color .12s ease; }
     .feedback-success { animation: confirm-action .55s ease-out; }
+    .variant-reveal { animation: reveal-variant .2s ease-out; }
+    .destructive-disclosure[open] > :not(summary),
+    #submission-confirmation:not([hidden]) { animation: reveal-confirmation .18s ease-out both; }
 }
 
 @keyframes confirm-action {
     from { background-color: var(--accent-tint); }
+}
+
+@keyframes reveal-variant {
+    from { clip-path: inset(0 0 100%); }
+    to { clip-path: inset(0); }
+}
+
+@keyframes reveal-confirmation {
+    from { opacity: 0; transform: translateY(-.2rem); }
+    to { opacity: 1; transform: translateY(0); }
 }

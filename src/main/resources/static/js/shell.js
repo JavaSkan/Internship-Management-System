@@ -2,6 +2,7 @@ import { requestJson, signInPath } from "./api.js?v=prototype-1";
 import { showAvatar } from "./avatar.js";
 import { detailsLink } from "./page.js?v=prototype-1";
 import { setupWorkspaceDetails } from "./workspace-details.js";
+import { addEdgeResistance } from "./motion.js";
 
 const roles = {
     STUDENT: "Student",
@@ -111,6 +112,7 @@ function notificationDropdown() {
     const panel = dropdown.querySelector("section");
     const status = dropdown.querySelector("[role=status]");
     const list = dropdown.querySelector("ul");
+    addEdgeResistance(list.parentElement, list);
     const retry = dropdown.querySelector(".notification-dropdown-content button");
     bell.title = "Notifications";
     bell.append(icon("bell"));
@@ -247,6 +249,24 @@ async function loadSession() {
     return null;
 }
 
+async function showOrganization(identity, profile, account) {
+    if (account.organizationId == null) return;
+    const company = account.userType === "COMPANY_ADMIN" || account.userType === "COMPANY_RECRUITER";
+    try {
+        const directory = await requestJson(company ? "/api/registration/companies" : "/api/registration/universities");
+        const organization = directory.find(item => String(item.id) === String(account.organizationId));
+        if (!organization?.name) return;
+        const name = document.createElement("small");
+        name.className = "sidebar-organization";
+        name.textContent = organization.name;
+        identity.append(name);
+        profile.title = `${account.displayName} · ${organization.name}`;
+        profile.setAttribute("aria-label", `Profile, ${account.displayName}, ${roles[account.userType]}, ${organization.name}`);
+    } catch {
+        // The profile stays available when the directory cannot be loaded.
+    }
+}
+
 function currentSection() {
     if (location.pathname === dashboard.path) return "dashboard";
     if (location.pathname === "/organizations/member-verification.html") return "members";
@@ -267,6 +287,7 @@ function setupShell() {
     actions.className = "shell-actions";
     const toggle = themeToggle();
     const signIn = makeLink(workspace ? signInPath() : "/accounts/login.html", "Sign in");
+    signIn.hidden = workspace;
     actions.append(toggle, signIn);
     const wordmark = makeLink("/index.html", "IMS", "wordmark");
     row.append(wordmark, actions);
@@ -293,7 +314,10 @@ function setupShell() {
     navigation.hidden = true;
     setupWorkspaceDetails();
     loadSession().then(account => {
-        if (!account) return;
+        if (!account) {
+            signIn.hidden = false;
+            return;
+        }
         const links = navigationFor(account);
         const work = document.createElement("div");
         work.className = "nav-group";
@@ -321,6 +345,7 @@ function setupShell() {
         identity.append(name, role);
         user.append(initials, identity);
         navigation.append(user);
+        showOrganization(identity, user, account);
 
         const collapse = document.createElement("button");
         collapse.type = "button";
