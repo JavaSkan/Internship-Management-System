@@ -188,7 +188,8 @@ public class AccountRegistry implements ApplicationPorts.Accounts {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void erasePendingRegistration(User account) {
-        findPendingRegistrationForUpdate(account.getEmail()).ifPresent(pending::delete);
+        // Entity removal cascades to all tokens attached to each matching registration.
+        pending.deleteAll(pending.findAllForErasure(account.getEmail().strip()));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
