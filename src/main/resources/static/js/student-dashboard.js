@@ -1,15 +1,12 @@
 import { requestJson } from "./api.js?v=prototype-1";
-import { detailsLink, recordItem, setText, statusLabel } from "./page.js?v=prototype-1";
-import { applicationDetailsPath, applicationDetailsView } from "./application-details.js";
-import { offerDetailsPath, offerDetailsView } from "./offer-details.js";
-import { attachDetailsPanel } from "./details-panel.js";
+import { detailsLink, recordItem, setText, statusChip, statusLabel } from "./page.js?v=prototype-1";
+import { applicationDetailsPath } from "./application-details.js";
+import { offerDetailsPath } from "./offer-details.js";
 
 export async function renderStudentDashboard(account) {
     const dashboard = document.getElementById("student-dashboard");
     dashboard.hidden = false;
-    document.getElementById("main-content").classList.add("student-dashboard-page");
     setText("account-status", `Welcome, ${account.displayName}.`);
-    attachDetailsPanel({ [applicationDetailsPath]: applicationDetailsView, [offerDetailsPath]: offerDetailsView });
 
     const fullAccess = account.accessLevel === "FULL_ROLE_ACCESS";
     if (account.accountStatus === "PENDING") {
@@ -23,7 +20,7 @@ export async function renderStudentDashboard(account) {
 
     const offers = loadSection("student-offers", "/api/offers", payload => payload, rows => {
         renderList("student-offers", rows.slice(0, 3).map(offer => recordItem(
-            detailsLink(offerDetailsPath, offer.id, offer.title), [offer.companyName, offer.location]
+            detailsLink(offerDetailsPath, offer.id, offer.title), [offer.companyName, offer.location], [statusChip(offer.status)]
         )), "There are no open offers right now.");
     });
     if (!fullAccess) return offers;
@@ -53,23 +50,8 @@ export async function renderStudentDashboard(account) {
             renderApplications(rows);
             refreshNextStep();
         }),
-        loadSection("student-documents", "/documents", payload => payload, rows => {
-            documents = rows;
-            renderList("student-documents", [["CV", "CV"], ["Cover letter", "COVER_LETTER"]].map(([label, type]) => {
-                const saved = rows.filter(file => file.type === type);
-                const file = saved.find(item => item.currentCv) ?? saved[0];
-                return recordItem(label, [file?.fileName ?? "No file saved"]);
-            }));
-            refreshNextStep();
-        }),
-        loadSection("student-internships", "/api/internships", payload => payload.internships, rows => {
-            internships = rows;
-            renderList("student-internships", rows.slice(0, 2).map(internship => recordItem(
-                detailsLink("/internships/details.html", internship.id, internship.offerTitle || "Internship"),
-                [internship.companyName, statusLabel(internship.status)]
-            )), "Approved internships will appear here.");
-            refreshNextStep();
-        })
+        requestJson("/documents").then(rows => { documents = rows; }).catch(() => {}),
+        requestJson("/api/internships").then(page => { internships = page.internships; }).catch(() => {})
     ]);
     initialLoad = false;
     refreshNextStep();
@@ -136,11 +118,8 @@ async function loadSection(id, url, select, render) {
 function renderApplications(applications) {
     const items = applications.slice(0, 4).map(application => {
         const link = detailsLink(applicationDetailsPath, application.id, application.offerTitle || "Internship application");
-        const status = document.createElement("span");
-        status.className = "status-chip";
+        const status = statusChip(application.status);
         status.dataset.applicationId = application.id;
-        status.dataset.status = application.status;
-        status.textContent = statusLabel(application.status);
         return recordItem(link, [application.companyName], [status]);
     });
     renderList("student-applications", items, "You haven’t submitted any applications yet.");

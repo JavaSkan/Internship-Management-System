@@ -132,7 +132,8 @@ public class OrganizationControl {
         boolean ongoing = organization instanceof University university
                 ? internshipControl.hasOngoingInternshipsForUniversity(university.getUniversityId())
                 : internshipControl.hasOngoingInternshipsForOffers(companyOfferIds);
-        if (ongoing) throw new IllegalStateException("Resolve ongoing internships before closing this organization.");
+        if (ongoing) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                "Resolve ongoing internships before closing this organization.");
 
         Set<User> members = new LinkedHashSet<>();
         if (organization instanceof Company company) {

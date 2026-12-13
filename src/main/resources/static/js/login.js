@@ -34,6 +34,8 @@ form.addEventListener("submit", async event => {
 if (query.has("passwordChanged")) feedback("Password updated. Sign in with your new password.");
 if (query.get("accountDeletion") === "DELETED") feedback("Your account has been deleted.");
 if (query.get("accountDeletion") === "PENDING") feedback("Your account is disabled while we finish deleting your files.");
+if (query.has("organizationClosed")) feedback("Your organization has been closed.");
+if (query.has("administrationTransferred")) feedback("Administration has been transferred.");
 
 try {
     const account = await requestJson("/api/auth/me");

@@ -15,7 +15,6 @@
         <h1 id="dashboard-title">Dashboard</h1>
         <p id="feedback" role="status" hidden></p>
         <p id="account-status" hidden></p>
-        <nav id="dashboard-data" class="workspace-links" aria-label="Dashboard actions" data-results></nav>
         <div id="student-dashboard" class="dashboard-content" data-results hidden>
             <section class="panel dashboard-next" aria-labelledby="student-next-title">
                 <div>
@@ -30,22 +29,22 @@
                         <header class="dashboard-section-header"><h2 id="student-applications-title">My applications</h2><a href="/applications/list.html">View all</a></header>
                         <div class="dashboard-results"></div>
                     </section>
+                </div>
+                <div class="dashboard-column">
                     <section id="student-offers" class="panel" aria-labelledby="student-offers-title" hidden>
                         <header class="dashboard-section-header"><h2 id="student-offers-title">Open offers</h2><a href="/offers/list.html">Browse offers</a></header>
                         <div class="dashboard-results"></div>
-                    </section>
-                </div>
-                <div class="dashboard-column">
-                    <section id="student-documents" class="panel" aria-labelledby="student-documents-title" hidden>
-                        <header class="dashboard-section-header"><h2 id="student-documents-title">Documents</h2><a href="/documents/list.html">Manage</a></header>
-                        <div class="dashboard-results"></div>
-                    </section>
-                    <section id="student-internships" class="panel" aria-labelledby="student-internships-title" hidden>
-                        <header class="dashboard-section-header"><h2 id="student-internships-title">Internships</h2><a href="/internships/list.html">View all</a></header>
-                        <div class="dashboard-results"></div>
+                        <a href="/companies/following.html">Followed companies</a>
                     </section>
                 </div>
             </div>
+        </div>
+        <div id="staff-dashboard" class="dashboard-content" data-results hidden>
+            <section class="panel dashboard-next" aria-labelledby="staff-next-title">
+                <div><h2 id="staff-next-title">Your next step</h2><p id="staff-next-description" class="supporting-text" role="status">Loading your workspace…</p></div>
+                <a id="staff-next-action" class="btn" href="/accounts/profile.html" hidden></a>
+            </section>
+            <div id="staff-dashboard-grid" class="dashboard-grid"></div>
         </div>
         <div class="actions">
             <a id="dashboard-sign-in" href="/accounts/login.html" hidden>Sign in</a>

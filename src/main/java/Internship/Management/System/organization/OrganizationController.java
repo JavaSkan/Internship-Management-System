@@ -43,7 +43,8 @@ public class OrganizationController {
         this.transfer = transfer;
     }
 
-    public record BrowserOrganization(String name, String type, String description) { }
+    public record BrowserOrganization(String name, String type, String description, String address, String email,
+                                      String phoneNumber, String website, String industry) { }
     public record Review(AccountStatus decision) { }
     public record Transfer(AdministrationTransferControl.Action action) { }
     public record Transferred(boolean transferred) { }
@@ -67,8 +68,10 @@ public class OrganizationController {
     public BrowserOrganization edit(@RequestBody OrganizationPageData data, Principal principal) {
         Administrator administrator = requireAdministrator(principal, AccessLevel.ADMINISTRATION);
         OrganizationPageData current = organizationControl.loadOwnPage(administrator, AccessLevel.ADMINISTRATION).getPageData();
-        OrganizationPageData changes = new OrganizationPageData(data.name(), data.description(), current.address(),
-                current.email(), current.phoneNumber(), current.website(), current.industry());
+        OrganizationPageData changes = new OrganizationPageData(data.name(), data.description(),
+                presentOrCurrent(data.address(), current.address()), presentOrCurrent(data.email(), current.email()),
+                presentOrCurrent(data.phoneNumber(), current.phoneNumber()), presentOrCurrent(data.website(), current.website()),
+                presentOrCurrent(data.industry(), current.industry()));
         return browserOrganization(organizationControl.editOrganizationPage(administrator, changes, AccessLevel.ADMINISTRATION));
     }
 
@@ -113,7 +116,12 @@ public class OrganizationController {
 
     private static BrowserOrganization browserOrganization(Organization organization) {
         OrganizationPageData data = organization.getPageData();
-        return new BrowserOrganization(data.name(), organization instanceof Company ? "Company" : "University", data.description());
+        return new BrowserOrganization(data.name(), organization instanceof Company ? "Company" : "University", data.description(),
+                data.address(), data.email(), data.phoneNumber(), data.website(), data.industry());
+    }
+
+    private static String presentOrCurrent(String submitted, String current) {
+        return submitted == null ? current : submitted.isBlank() ? null : submitted.strip();
     }
 
     @ExceptionHandler(ResponseStatusException.class)

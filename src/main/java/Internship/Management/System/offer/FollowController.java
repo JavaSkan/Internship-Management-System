@@ -1,6 +1,7 @@
 package Internship.Management.System.offer;
 
 import java.security.Principal;
+import java.util.List;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -12,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
-@RequestMapping("/companies/{companyId:[0-9]+}")
+@RequestMapping("/companies")
 public class FollowController {
     public record FollowState(boolean following) { }
 
@@ -22,23 +23,28 @@ public class FollowController {
         this.follows = follows;
     }
 
-    @GetMapping
+    @GetMapping("/following")
+    public List<FollowControl.CompanySummary> following(Principal principal) {
+        return follows.followedCompanies(principal);
+    }
+
+    @GetMapping("/{companyId:[0-9]+}")
     public FollowControl.CompanyPage companyPage(@PathVariable long companyId, Principal principal) {
         return follows.companyPage(principal, companyId);
     }
 
-    @GetMapping("/follow")
+    @GetMapping("/{companyId:[0-9]+}/follow")
     public FollowState status(@PathVariable long companyId, Principal principal) {
         return new FollowState(follows.isFollowing(principal, companyId));
     }
 
-    @PostMapping("/follow")
+    @PostMapping("/{companyId:[0-9]+}/follow")
     public FollowState follow(@PathVariable long companyId, Principal principal) {
         follows.follow(principal, companyId);
         return new FollowState(true);
     }
 
-    @PostMapping("/unfollow")
+    @PostMapping("/{companyId:[0-9]+}/unfollow")
     public FollowState unfollow(@PathVariable long companyId, Principal principal) {
         follows.unfollow(principal, companyId);
         return new FollowState(false);

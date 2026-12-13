@@ -18,7 +18,12 @@
         <dl class="record-details" data-record>
             <dt>Organization</dt><dd id="name">—</dd>
             <dt>Type</dt><dd id="type">—</dd>
+            <dt>Industry</dt><dd id="industry">—</dd>
             <dt>About this organization</dt><dd id="description">—</dd>
+            <dt>Address</dt><dd id="address">—</dd>
+            <dt>Contact email</dt><dd id="email">—</dd>
+            <dt>Phone number</dt><dd id="phoneNumber">—</dd>
+            <dt>Website</dt><dd id="website">—</dd>
         </dl>
         <a id="create-organization" class="btn btn-secondary" href="/organizations/form.html" hidden>Create organization</a>
         <div class="actions" data-record>
@@ -26,8 +31,12 @@
             <a class="btn btn-secondary" href="/organizations/member-verification.html">Review member requests</a>
             <a class="btn btn-secondary" href="/organizations/succession.html">Administration transfer</a>
             <a id="manage-reposts" class="btn btn-secondary" href="/organizations/reposts.html" hidden>Manage university reposts</a>
-            <span id="close-organization"></span>
         </div>
+        <section class="panel form-grid" data-record aria-labelledby="closure-title">
+            <h2 id="closure-title">Organization closure</h2>
+            <p>Closing this organization affects its members, offers and future internships.</p>
+            <div class="actions" id="close-organization"></div>
+        </section>
     </main>
 </body>
 </html>

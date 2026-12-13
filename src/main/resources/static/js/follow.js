@@ -1,41 +1,54 @@
 import { requestJson } from "./api.js?v=prototype-1";
-import { feedback, livePageData, setText } from "./page.js?v=prototype-1";
+import { detailsLink, feedback, livePageData, recordItem } from "./page.js?v=prototype-1";
+import { companyDetailsPath, getCompany, renderCompany, setFollowing } from "./company-details.js";
 
+const list = document.getElementById("followed-companies");
+const details = document.getElementById("company-details");
 const id = new URLSearchParams(location.search).get("id");
-const endpoint = "/companies/" + encodeURIComponent(id ?? "");
-const button = document.getElementById("follow");
-const { company } = await livePageData(async () => {
-    if (!/^\d+$/.test(id ?? "")) return {};
-    return { company: await requestJson(endpoint) };
-});
 
-if (company) {
-    setText("company-name", company.name);
-    for (const field of ["industry", "description"]) {
-        if (!company[field]) continue;
-        setText(field, company[field]);
-        document.getElementById(field).hidden = false;
-    }
-    let following = company.following;
-    function updateButton() {
-        button.textContent = following ? "Following" : "Follow";
-        button.setAttribute("aria-pressed", String(following));
-    }
-    button.addEventListener("click", async () => {
-        button.disabled = true;
-        feedback("");
-        try {
-            await requestJson("/api/auth/csrf");
-            const state = await requestJson(endpoint + (following ? "/unfollow" : "/follow"), { method: "POST" });
-            following = state.following;
-            updateButton();
-            feedback(following ? "Company followed." : "Company unfollowed.");
-        } catch (error) {
-            feedback(error.message);
-        } finally {
-            button.disabled = false;
+if (list) {
+    const { companies } = await livePageData(async () => ({ companies: await requestJson("/companies/following") }));
+    if (companies) {
+        function updateEmpty() {
+            document.getElementById("empty").hidden = list.childElementCount > 0;
         }
-    });
-    updateButton();
-    button.disabled = false;
+
+        function addCompany(company) {
+            const link = detailsLink(companyDetailsPath, company.id, company.name);
+            const unfollow = document.createElement("button");
+            unfollow.type = "button";
+            unfollow.className = "btn-secondary";
+            unfollow.textContent = "Unfollow";
+            unfollow.setAttribute("aria-label", `Unfollow ${company.name}`);
+            unfollow.addEventListener("click", async () => {
+                unfollow.disabled = true;
+                feedback("Unfollowing company…");
+                try {
+                    await setFollowing(company.id, company, false);
+                    feedback(`Unfollowed ${company.name}.`);
+                    const next = list.querySelector("a") ?? document.querySelector("#empty a");
+                    next?.focus({ preventScroll: true });
+                } catch (error) {
+                    feedback(error.message);
+                } finally {
+                    unfollow.disabled = false;
+                }
+            });
+            const row = recordItem(link, [company.industry], [unfollow]);
+            row.dataset.companyId = company.id;
+            list.append(row);
+        }
+
+        for (const company of companies) addCompany(company);
+        updateEmpty();
+        document.addEventListener("companyfollowchange", ({ detail }) => {
+            const row = list.querySelector(`[data-company-id="${CSS.escape(String(detail.id))}"]`);
+            if (detail.following && !row) addCompany(detail);
+            else if (!detail.following) row?.remove();
+            updateEmpty();
+        });
+    }
+} else if (details) {
+    const { company } = await livePageData(async () => /^\d+$/.test(id ?? "") ? { company: await getCompany(id) } : {});
+    if (company) renderCompany(details, id, company);
 }

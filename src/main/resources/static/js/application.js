@@ -1,9 +1,8 @@
 import { addOption, detailsLink, feedback, fillForm, livePageData,
     setText, statusLabel } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
-import { applicationDetailsPath, applicationDetailsView, applicationsUrl as base, getApplication,
+import { applicationDetailsPath, applicationsUrl as base, getApplication,
     renderApplication, requestApplication as request } from "./application-details.js";
-import { attachDetailsPanel } from "./details-panel.js";
 
 const params = new URLSearchParams(location.search);
 const id = params.get("id");
@@ -46,10 +45,8 @@ if (list) {
     setText("application-party", party);
     empty.hidden = applications.length > 0;
     list.closest("table").hidden = applications.length === 0;
-    if (role === "STUDENT") attachDetailsPanel({ [applicationDetailsPath]: applicationDetailsView });
     for (const application of applications) {
-        const path = university ? "/applications/review.html?stage=university" : applicationDetailsPath;
-        const title = detailsLink(path, application.id, application.offerTitle || "Application " + application.id);
+        const title = detailsLink(applicationDetailsPath, application.id, application.offerTitle || "Application " + application.id);
         const row = list.insertRow();
         row.setAttribute("role", "row");
         row.dataset.applicationId = application.id;
@@ -76,7 +73,7 @@ if (list) {
     document.addEventListener("applicationstatuschange", ({ detail }) => {
         const row = list.querySelector(`[data-application-id="${CSS.escape(String(detail.id))}"]`);
         if (!row) return;
-        if (acceptedOnly && detail.status !== "ACCEPTED") {
+        if ((acceptedOnly && detail.status !== "ACCEPTED") || (university && detail.status !== "STUDENT_CONFIRMED")) {
             row.remove();
             empty.hidden = list.rows.length > 0;
             list.closest("table").hidden = list.rows.length === 0;
@@ -89,7 +86,6 @@ if (list) {
 }
 
 if (form && data.offer) {
-    attachDetailsPanel({ [applicationDetailsPath]: applicationDetailsView });
     const fields = form.elements;
     setText("offer-description", [data.offer.title, data.offer.companyName].filter(Boolean).join(" · "));
     for (const file of data.cvs || []) addOption(fields.cvId, file.id, file.fileName);
@@ -134,13 +130,15 @@ if (form && data.offer) {
             const title = document.getElementById("submission-heading");
             title.textContent = "Application submitted";
             title.focus();
-        }, submissionError);
+        }, submissionError, "Sending application…");
     });
 }
 
 function submissionError(message) {
     feedback(message);
-    document.getElementById("feedback").focus();
+    const output = document.getElementById("feedback");
+    output.classList.add("notice-error");
+    output.focus();
 }
 
 if (decisionForm && data.application) {
@@ -174,9 +172,9 @@ if (decisionForm && data.application) {
 const details = document.getElementById("application-details");
 if (details && data.application) renderApplication(details, data);
 
-async function perform(button, action, showError = feedback) {
+async function perform(button, action, showError = feedback, waiting = "Saving decision…") {
     button.disabled = true;
-    feedback("");
+    feedback(waiting);
     try {
         await requestJson("/api/auth/csrf");
         await action();

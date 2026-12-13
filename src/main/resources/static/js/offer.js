@@ -1,7 +1,6 @@
 import { addOption, detailsLink, feedback, fillForm, livePageData, recordItem, setText, statusLabel } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
-import { applicationUrl, offerDetailsPath, offerDetailsView } from "./offer-details.js";
-import { attachDetailsPanel } from "./details-panel.js";
+import { applicationUrl, offerDetailsPath, renderOffer } from "./offer-details.js";
 
 const endpoint = "/api/offers";
 const search = document.querySelector("form[role=search]");
@@ -9,7 +8,7 @@ const criteria = new URLSearchParams(location.search);
 const requestedId = criteria.get("id");
 const id = /^\d+$/.test(requestedId ?? "") ? requestedId : null;
 const offerUrl = id && endpoint + "/" + id;
-const details = document.getElementById("company-page");
+const details = document.getElementById("offer-details");
 const publication = document.getElementById("offer-publication");
 const data = (!search && !details) ? {} : await livePageData(async () => {
     if (search) {
@@ -25,6 +24,7 @@ const data = (!search && !details) ? {} : await livePageData(async () => {
 });
 if (search) {
     search.hidden = data.role !== "STUDENT";
+    document.getElementById("followed-companies-link").hidden = data.role !== "STUDENT";
     const mode = document.getElementById("mode");
     document.getElementById("work-mode-filter").hidden = data.role !== "STUDENT";
     mode.disabled = data.role !== "STUDENT";
@@ -49,30 +49,31 @@ if (search) {
     publish.hidden = !data.canPublish;
     publish.href = "/offers/form.html";
     document.getElementById("empty").hidden = offers.length > 0;
-    if (data.role === "STUDENT") attachDetailsPanel({ [offerDetailsPath]: offerDetailsView });
     for (const offer of offers) {
         const title = offer.id == null ? offer.title : detailsLink(offerDetailsPath, offer.id, offer.title);
-        const actions = offer.canApply && offer.id != null ? [applyLink(offer)] : [];
-        document.getElementById("offers").append(recordItem(title, [
-            offer.companyName, offer.location, statusLabel(offer.status)
-        ], actions));
+        const status = document.createElement("span");
+        status.className = "status-chip";
+        status.dataset.status = offer.status;
+        status.textContent = statusLabel(offer.status);
+        const actions = offer.canApply && offer.id != null ? [status, applyLink(offer)] : [status];
+        const row = recordItem(title, [offer.companyName, offer.location], actions);
+        row.dataset.offerId = offer.id;
+        document.getElementById("offers").append(row);
     }
+    document.addEventListener("offerchange", ({ detail }) => {
+        const row = document.querySelector(`#offers [data-offer-id="${CSS.escape(String(detail.id))}"]`);
+        if (!row) return;
+        if (detail.removed) {
+            row.remove();
+            empty.hidden = document.getElementById("offers").childElementCount > 0;
+            return;
+        }
+        const chip = row.querySelector(".status-chip");
+        chip.dataset.status = detail.status;
+        chip.textContent = statusLabel(detail.status);
+    });
 }
-if (data.offer) {
-    for (const field of ["title", "companyName", "location", "description", "requirements", "startDate", "endDate"]) {
-        setText(field, data.offer[field]);
-    }
-    setText("status", statusLabel(data.offer.status));
-    setText("internshipType", data.offer.internshipType === "PFE" ? "Final-year project" : "Internship");
-    const apply = document.getElementById("apply");
-    apply.hidden = !data.offer.canApply;
-    apply.href = applicationUrl(data.offer.id);
-    if (data.offer.canFollow && data.offer.companyId != null) {
-        details.href = "/companies/details.html?id=" + encodeURIComponent(data.offer.companyId);
-        details.hidden = false;
-    }
-    if (data.offer.canManage) showOfferActions(data.offer);
-}
+if (details && data.offer) renderOffer(details, data.offer);
 
 function applyLink(offer) {
     const link = document.createElement("a");
@@ -115,30 +116,6 @@ if (publication) {
             location.assign("/offers/details.html?id=" + encodeURIComponent(id ?? offer.id));
         });
     });
-}
-
-function showOfferActions(offer) {
-    const actions = document.getElementById("offer-actions");
-    actions.hidden = false;
-    actions.append(detailsLink("/offers/form.html", id, "Edit offer"));
-    const action = offer.status === "OPEN" ? "close" : "reopen";
-    addAction(action === "close" ? "Close offer" : "Reopen offer", async () => {
-        await post(offerUrl + "/" + action);
-        location.reload();
-    });
-    addAction("Remove offer", async () => {
-        if (!window.confirm("Remove this offer? Offers with applications are archived.")) return;
-        await post(offerUrl + "/delete", { confirmed: true });
-        location.assign("/offers/list.html");
-    });
-
-    function addAction(label, operation) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = label;
-        button.addEventListener("click", () => perform(button, operation));
-        actions.append(button);
-    }
 }
 
 async function setupReassignment() {

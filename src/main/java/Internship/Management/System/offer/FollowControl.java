@@ -9,6 +9,8 @@ import Internship.Management.System.organization.Company;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.security.Principal;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -20,7 +22,10 @@ import org.springframework.web.server.ResponseStatusException;
 /** SD11 company following. Company owns the follower relationship used by offer publication. */
 @Service
 public class FollowControl {
-    public record CompanyPage(String name, String industry, String description, boolean following) { }
+    public record CompanySummary(long id, String name, String industry) { }
+    public record CompanyOffer(long id, String title, String location) { }
+    public record CompanyPage(String name, String industry, String description, boolean following,
+                              String address, String email, String phoneNumber, String website, List<CompanyOffer> offers) { }
     private final UserRepository users;
     private final EntityManager entities;
 
@@ -39,8 +44,25 @@ public class FollowControl {
     @Transactional(readOnly = true)
     public CompanyPage companyPage(Principal principal, long companyId) {
         Student student = requireStudent(principal);
-        var data = requireCompany(companyId, LockModeType.NONE).getPageData();
-        return new CompanyPage(data.name(), data.industry(), data.description(), follows(student, companyId));
+        Company company = requireCompany(companyId, LockModeType.NONE);
+        var data = company.getPageData();
+        var offers = company.getOffers().stream().filter(InternshipOffer::isOpen)
+                .sorted(Comparator.comparing(InternshipOffer::getPublishedAt).reversed())
+                .map(offer -> new CompanyOffer(offer.getOfferId(), offer.getTitle(), offer.getLocation())).toList();
+        return new CompanyPage(data.name(), data.industry(), data.description(), follows(student, companyId),
+                data.address(), data.email(), data.phoneNumber(), data.website(), offers);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CompanySummary> followedCompanies(Principal principal) {
+        Student student = requireStudent(principal);
+        return entities.createQuery("""
+                        select c from Company c join c.followers s
+                        where s.userId = :studentId order by lower(c.name), c.companyId
+                        """, Company.class)
+                .setParameter("studentId", student.getUserId()).getResultList().stream()
+                .map(company -> new CompanySummary(company.getCompanyId(), company.getName(), company.getPageData().industry()))
+                .toList();
     }
 
     private boolean follows(Student student, long companyId) {

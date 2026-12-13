@@ -1,79 +1,47 @@
-import { detailsLink, feedback, livePageData, recordItem, setText, statusLabel } from "./page.js?v=prototype-1";
+import { detailsLink, livePageData, recordItem, setText, statusLabel } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
+import { getInternship, internshipDetailsPath, renderInternship } from "./internship-details.js";
 
-const base = "/api/internships";
 const params = new URLSearchParams(location.search);
 const list = document.getElementById("internships");
-const form = document.getElementById("internship-cancellation");
 const id = params.get("id");
 const eligibleOnly = params.get("eligibleOnly") === "true";
-const detailUrl = id ? base + "/" + encodeURIComponent(id) : null;
-
 const data = await livePageData(() => {
-    if (list) return requestJson(base + (eligibleOnly ? "?eligibleOnly=true" : ""));
-    return detailUrl ? requestJson(detailUrl) : {};
+    if (list) return requestJson("/api/internships" + (eligibleOnly ? "?eligibleOnly=true" : ""));
+    return /^\d+$/.test(id ?? "") ? getInternship(id) : {};
 });
 
 if (list) {
     const filter = document.getElementById("internship-filter");
+    const empty = document.getElementById("empty");
     filter.hidden = !data.canManage;
     if (eligibleOnly) {
         filter.href = "/internships/list.html";
         filter.textContent = "View all internships";
         setText("empty", "None of your assigned internships are eligible for cancellation.");
     }
-    for (const internship of data.internships || []) {
-        document.getElementById("empty").hidden = true;
+    for (const internship of data.internships ?? []) {
         const dates = [internship.startDate, internship.endDate].filter(Boolean).join(" – ");
-        const link = detailsLink("/internships/details.html", internship.id, internship.offerTitle || "Internship " + internship.id);
-        list.append(recordItem(link, [internship.companyName, dates, statusLabel(internship.status)]));
+        const link = detailsLink(internshipDetailsPath, internship.id, internship.offerTitle || `Internship ${internship.id}`);
+        const status = document.createElement("span");
+        status.className = "status-chip";
+        status.dataset.status = internship.status;
+        status.textContent = statusLabel(internship.status);
+        const row = recordItem(link, [internship.companyName, dates], [status]);
+        row.dataset.internshipId = internship.id;
+        list.append(row);
     }
-}
-
-function renderDetails(details) {
-    const internship = details.internship;
-    for (const key of ["offerTitle", "companyName", "studentName", "startDate", "endDate"]) {
-        setText(key, internship[key]);
-    }
-    setText("status", statusLabel(internship.status));
-    const reason = document.getElementById("cancellation-reason");
-    reason.hidden = !details.cancellationReason;
-    if (details.cancellationReason) reason.textContent = "Cancellation reason: " + details.cancellationReason;
-    const link = document.getElementById("application-link");
-    if (internship.applicationId) {
-        link.hidden = false;
-        link.href = detailsLink("/applications/details.html", internship.applicationId, "").href;
-    }
-    form.hidden = !details.canCancel;
-}
-
-if (data.internship) renderDetails(data);
-
-if (form && detailUrl) {
-    form.addEventListener("submit", async event => {
-        event.preventDefault();
-        const reason = new FormData(form).get("reason").trim();
-        if (!reason) {
-            feedback("Enter a cancellation reason.");
-            return;
-        }
-        const button = form.querySelector("button");
-        button.disabled = true;
-        feedback("");
-        try {
-            await requestJson("/api/auth/csrf");
-            await requestJson(detailUrl + "/cancel", { method: "POST", body: { reason } });
-            form.hidden = true;
-            feedback("Internship cancelled.");
-            try {
-                renderDetails(await requestJson(detailUrl));
-            } catch {
-                feedback("Internship cancelled. Reload the page to see the updated record.");
-            }
-        } catch (error) {
-            feedback(error.message);
-        } finally {
-            button.disabled = false;
+    empty.hidden = list.childElementCount > 0;
+    document.addEventListener("internshipchange", ({ detail }) => {
+        const row = list.querySelector(`[data-internship-id="${CSS.escape(String(detail.id))}"]`);
+        if (!row) return;
+        if (eligibleOnly) {
+            row.remove();
+            empty.hidden = list.childElementCount > 0;
+        } else {
+            const status = row.querySelector(".status-chip");
+            status.textContent = statusLabel(detail.status);
+            status.dataset.status = detail.status;
         }
     });
-}
+} else if (data.internship) renderInternship(document.getElementById("internship-details"), data);

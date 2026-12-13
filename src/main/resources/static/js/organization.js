@@ -1,5 +1,6 @@
-import { feedback, fillForm, livePageData, recordItem, setText, unavailableAction } from "./page.js?v=prototype-1";
+import { feedback, fillForm, livePageData, recordItem, setText, statusLabel } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
+import { deleteAccount } from "./account-deletion.js";
 
 const view = document.querySelector('[data-required-record="organization"]');
 const form = document.getElementById("organization-form");
@@ -18,7 +19,7 @@ const data = await livePageData(async () => {
     if (view || editing) return requestJson("/organizations/data");
     if (form) {
         const account = await requestJson("/api/auth/me");
-        return { canCreate: account.accessLevel === "ORGANIZATION_CREATION" };
+        return { canCreate: account.accessLevel === "ORGANIZATION_CREATION", isCompany: account.userType === "COMPANY_ADMIN" };
     }
     return {};
 });
@@ -35,6 +36,7 @@ function action(label, handler) {
     button.textContent = label;
     button.addEventListener("click", async () => {
         button.disabled = true;
+        feedback("");
         try {
             await handler();
         } catch (error) {
@@ -48,13 +50,27 @@ function action(label, handler) {
 function showOrganization(organization) {
     view.dataset.hasRecord = "true";
     document.getElementById("empty").hidden = true;
-    for (const field of ["name", "type", "description"]) setText(field, organization[field]);
+    for (const field of ["name", "type", "description", "industry", "address", "email", "phoneNumber", "website"]) {
+        setText(field, organization[field]);
+        if (field === "industry" && organization.type !== "Company") {
+            const cell = document.getElementById(field);
+            cell.hidden = cell.previousElementSibling.hidden = true;
+        }
+    }
 }
 
 if (view && data.organization) {
     showOrganization(data.organization);
     document.getElementById("manage-reposts").hidden = data.organization.type !== "University";
-    document.getElementById("close-organization").append(unavailableAction("Close organization", "M3"));
+    const close = action("Close organization", async () => {
+        if (!window.confirm(`Permanently close ${data.organization.name}? This affects its members and offers.`)) return;
+        feedback("Closing organization…");
+        const result = await post("/organizations/delete", { confirmed: true });
+        if (result.closed) location.replace("/accounts/login.html?organizationClosed=true");
+        else feedback("Closure is waiting for member file deletion. Try again once the cleanup finishes.");
+    });
+    close.className = "btn-danger";
+    document.getElementById("close-organization").append(close);
 } else if (view?.dataset.loadState === "ready") {
     document.getElementById("empty").hidden = false;
     document.getElementById("create-organization").hidden = false;
@@ -62,23 +78,24 @@ if (view && data.organization) {
 
 if (form) {
     const button = form.querySelector('button[type="submit"]');
+    const company = editing ? data.organization?.type === "Company" : data.isCompany === true;
+    document.getElementById("organization-industry").hidden = form.elements.industry.disabled = !company;
     if (editing) {
         setText("organization-form-title", "Edit organization");
         form.querySelector('button[type="submit"]').textContent = "Save organization";
     }
     form.addEventListener("submit", async event => {
         event.preventDefault();
-        const fields = new FormData(form);
-        const name = fields.get("name").trim();
-        if (!name) {
+        const fields = Object.fromEntries(Array.from(new FormData(form), ([key, value]) => [key, value.trim()]));
+        if (!fields.name) {
             feedback("Enter an organization name.");
             return;
         }
         if (button.disabled) return;
         button.disabled = true;
+        feedback(editing ? "Saving organization…" : "Creating organization…");
         try {
-            await post("/organizations/" + (editing ? "edit" : "create"),
-                { name, description: fields.get("description").trim() });
+            await post("/organizations/" + (editing ? "edit" : "create"), fields);
             location.assign("/organizations/details.html");
         } catch (error) {
             feedback(error.message);
@@ -101,6 +118,8 @@ for (const member of data.members || []) {
     const row = recordItem(member.name, [member.accountType, member.email], [["Approve", "ACTIVE"], ["Reject", "REJECTED"]].map(([label, decision]) => action(label, async () => {
             await post("/organizations/member-requests/" + encodeURIComponent(member.id), { decision });
             removeDecidedRow(row, members, "Decision saved.");
+            const status = directory?.querySelector(`[data-member-id="${CSS.escape(member.id)}"] .member-status`);
+            if (status) status.textContent = statusLabel(decision);
         })));
     if (member.id) row.dataset.memberId = member.id;
     members.append(row);
@@ -110,14 +129,37 @@ if (directory && data.organizationMembers) {
     const emptyDirectory = document.getElementById("directory-empty");
     emptyDirectory.hidden = data.organizationMembers.length > 0;
     for (const member of data.organizationMembers) {
-        const row = recordItem(member.name, [member.accountType, member.email, member.status],
-            [unavailableAction("Delete account", "M1")]);
+        const remove = action("Delete account", async () => {
+            feedback("Checking whether this account can be deleted…");
+            const result = await deleteAccount(member.id, `Permanently delete the account for ${member.name}?`, () => {
+                feedback("Deleting account…");
+            });
+            if (!result) { feedback(""); return; }
+            row.remove();
+            members.querySelector(`[data-member-id="${CSS.escape(member.id)}"]`)?.remove();
+            document.getElementById("empty").hidden = members.children.length > 0;
+            emptyDirectory.hidden = directory.children.length > 0;
+            feedback(result.status === "PENDING" ? "Account disabled. File deletion is pending." : "Account deleted.");
+        });
+        remove.className = "btn-danger";
+        remove.setAttribute("aria-label", `Delete account for ${member.name}`);
+        const status = document.createElement("span");
+        status.className = "status-chip member-status";
+        status.textContent = statusLabel(member.status);
+        const row = recordItem(member.name, [statusLabel(member.accountType), member.email], [status, remove]);
+        row.dataset.memberId = member.id;
         directory.append(row);
     }
 }
 for (const successor of data.successors || []) {
     document.getElementById("empty").hidden = true;
-    const controls = [];
+    const controls = [action(successor.universityCandidate ? "Accept transfer" : "Transfer administration", async () => {
+        if (!window.confirm(`Transfer administration to ${successor.name}? Your current administrator account will be deleted.`)) return;
+        feedback("Transferring administration…");
+        const result = await post("/organizations/successors/" + encodeURIComponent(successor.id),
+            { action: successor.universityCandidate ? "ACCEPT" : "CONFIRM" });
+        if (result.transferred) location.replace("/accounts/login.html?administrationTransferred=true");
+    })];
     if (successor.universityCandidate) controls.push(action("Reject", async () => {
         await post("/organizations/successors/" + encodeURIComponent(successor.id), { action: "REJECT" });
         removeDecidedRow(row, successors, "Decision saved.");

@@ -2,16 +2,9 @@ const main = document.getElementById("main-content");
 
 export function feedback(message) {
     const output = document.getElementById("feedback");
+    output.classList.remove("feedback-success", "notice-error");
     output.textContent = message;
     output.hidden = !message;
-}
-
-export function unavailableAction(label, owner) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.disabled = true;
-    button.textContent = label + " · Not implemented (" + owner + ")";
-    return button;
 }
 
 export function setText(id, value) {
@@ -34,6 +27,29 @@ export function detailsLink(path, id, text) {
 export function statusLabel(status) {
     if (typeof status !== "string" || !/^[A-Z_]+$/.test(status)) return status;
     return status[0] + status.slice(1).toLowerCase().replaceAll("_", " ");
+}
+
+export function statusChip(status) {
+    const chip = document.createElement("span");
+    chip.className = "status-chip";
+    chip.dataset.status = status;
+    chip.textContent = statusLabel(status);
+    return chip;
+}
+
+export function renderDetailTextCards(container, sections) {
+    for (const [title, text] of sections) {
+        if (!text) continue;
+        const section = document.createElement("section");
+        section.className = "panel";
+        const heading = document.createElement("h3");
+        heading.textContent = title;
+        const copy = document.createElement("p");
+        copy.className = "record-copy";
+        copy.textContent = text;
+        section.append(heading, copy);
+        container.append(section);
+    }
 }
 
 export function recordItem(title, metadata = [], actions = []) {

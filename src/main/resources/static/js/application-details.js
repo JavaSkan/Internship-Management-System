@@ -1,4 +1,4 @@
-import { detailsLink, recordItem, statusLabel } from "./page.js?v=prototype-1";
+import { detailsLink, recordItem, renderDetailTextCards, statusLabel } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
 
 export const applicationsUrl = "/api/applications";
@@ -27,9 +27,20 @@ export function renderApplication(container, data, message = "") {
     container.innerHTML = `
         <header class="record-heading"><h2></h2><p class="supporting-text"></p><span class="status-chip"></span></header>
         <p class="notice" role="status" hidden></p>
+        <div class="detail-text-cards"></div>
         <dl class="record-details" hidden></dl>
-        <section class="details-panel-body" hidden><h3>Submitted documents</h3><ul class="record-list"></ul></section>
-        <div class="actions"></div>`;
+        <section class="panel" hidden><h3>Submitted documents</h3><ul class="record-list dashboard-list"></ul></section>
+        <div class="actions"></div>
+        <details class="panel application-review" hidden><summary>Review application</summary>
+            <form class="form-grid" method="dialog">
+                <label class="field">Decision reason <textarea name="reason" rows="3"></textarea></label>
+                <div class="actions">
+                    <button type="submit" name="decision" value="ACCEPT"></button>
+                    <button class="btn-danger" type="submit" name="decision" value="REJECT">Reject application</button>
+                </div>
+                <p role="status" hidden></p>
+            </form>
+        </details>`;
     container.querySelector("h2").textContent = application.offerTitle ?? "Internship application";
     const subtitle = container.querySelector(".supporting-text");
     subtitle.textContent = [application.companyName, application.studentName].filter(Boolean).join(" · ");
@@ -41,10 +52,9 @@ export function renderApplication(container, data, message = "") {
     notice.textContent = message;
     notice.hidden = !message;
 
+    renderDetailTextCards(container.querySelector(".detail-text-cards"), [["Decision reason", data.decisionReason], ["Motivation", data.motivation]]);
     const fields = container.querySelector("dl");
     for (const [label, value] of [
-        ["Decision reason", data.decisionReason],
-        ["Motivation", data.motivation],
         ["Reserved dates", data.reservedStartDate && `${data.reservedStartDate} – ${data.reservedEndDate}`],
         ["Academic year", data.studentProfile?.academicYear],
         ["Specialization", data.studentProfile?.specialization]
@@ -61,17 +71,50 @@ export function renderApplication(container, data, message = "") {
     const detailUrl = `${applicationsUrl}/${encodeURIComponent(application.id)}`;
     const documents = container.querySelector("ul");
     for (const file of data.submittedDocuments ?? []) {
-        const link = document.createElement("a");
-        link.href = `${detailUrl}/documents/${encodeURIComponent(file.id)}`;
-        link.textContent = file.fileName;
+        const link = detailsLink(`/documents/details.html?${new URLSearchParams({ applicationId: application.id })}`, file.id, file.fileName);
         documents.append(recordItem(link, [statusLabel(file.type)]));
     }
     documents.closest("section").hidden = !documents.childElementCount;
 
     const actions = container.querySelector(".actions");
     if (data.canReview) {
-        const path = data.reviewStage === "university" ? "/applications/review.html?stage=university" : "/applications/review.html";
-        actions.append(detailsLink(path, application.id, "Review application"));
+        const review = container.querySelector(".application-review");
+        const form = review.querySelector("form");
+        const stage = data.reviewStage;
+        const accept = form.querySelector("button");
+        const reviewNotice = form.querySelector("[role=status]");
+        accept.value = stage === "university" ? "APPROVE" : "ACCEPT";
+        accept.textContent = stage === "university" ? "Approve application" : "Accept application";
+        review.hidden = false;
+        form.addEventListener("submit", async event => {
+            event.preventDefault();
+            const decision = event.submitter?.value;
+            if (!decision) return;
+            const reason = form.elements.reason.value.trim();
+            reviewNotice.hidden = false;
+            if (stage === "university" && decision === "REJECT" && !reason) {
+                reviewNotice.textContent = "Enter a rejection reason.";
+                form.elements.reason.focus();
+                return;
+            }
+            const buttons = form.querySelectorAll("button");
+            buttons.forEach(button => { button.disabled = true; });
+            reviewNotice.textContent = "Recording decision…";
+            let saved = false;
+            try {
+                await requestJson("/api/auth/csrf");
+                await requestApplication(`${detailUrl}/decision`, { method: "POST", body: { decision, reason } });
+                saved = true;
+                const updatedStatus = decision === "APPROVE" ? "APPROVED" : decision === "ACCEPT" ? "ACCEPTED"
+                    : stage === "university" ? "UNIVERSITY_REJECTED" : "REJECTED";
+                announceStatus(updatedStatus);
+                renderApplication(container, await getApplication(application.id), "Decision recorded.");
+            } catch (error) {
+                reviewNotice.textContent = saved ? "Decision recorded. Reopen the application for its updated details." : error.message;
+            } finally {
+                if (!saved) buttons.forEach(button => { button.disabled = false; });
+            }
+        });
     }
     if (data.canConfirm) addAction("Confirm acceptance", "confirm", "Acceptance confirmed.");
     if (data.canWithdraw) addAction("Withdraw application", "withdraw", "Application withdrawn.");
@@ -82,6 +125,10 @@ export function renderApplication(container, data, message = "") {
         actions.append(internships);
     }
     actions.hidden = !actions.childElementCount;
+
+    function announceStatus(status) {
+        document.dispatchEvent(new CustomEvent("applicationstatuschange", { detail: { id: application.id, status } }));
+    }
 
     function addAction(label, action, success) {
         const button = document.createElement("button");
@@ -99,9 +146,7 @@ export function renderApplication(container, data, message = "") {
                 await requestApplication(`${detailUrl}/${action}`, { method: "POST" });
                 saved = true;
                 const updatedStatus = action === "withdraw" ? "WITHDRAWN" : "STUDENT_CONFIRMED";
-                document.dispatchEvent(new CustomEvent("applicationstatuschange", {
-                    detail: { id: application.id, status: updatedStatus }
-                }));
+                announceStatus(updatedStatus);
                 renderApplication(container, await getApplication(application.id), success);
             } catch (error) {
                 notice.textContent = saved ? `${success} Refresh to load the updated details.` : error.message;

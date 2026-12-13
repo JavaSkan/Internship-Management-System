@@ -7,12 +7,14 @@ export function attachDetailsPanel(views) {
             <h2 id="details-panel-title"></h2>
             <button class="btn-secondary" type="button" autofocus>Close</button>
         </header>
-        <div class="details-panel-content"></div>`;
+        <div class="details-panel-content"></div>
+        <footer class="details-panel-footer"><a class="btn btn-secondary" href="#">Open full page</a></footer>`;
     document.body.append(dialog);
 
     const heading = dialog.querySelector("h2");
     const close = dialog.querySelector("button");
     const content = dialog.querySelector(".details-panel-content");
+    const fullPage = dialog.querySelector(".details-panel-footer a");
     let opener;
     let closing = false;
 
@@ -36,6 +38,10 @@ export function attachDetailsPanel(views) {
         }
 
         heading.textContent = view.title;
+        const url = new URL(panel.path, location.origin);
+        url.search = panel.query ?? "";
+        url.searchParams.set("id", panel.id);
+        fullPage.href = url.pathname + url.search;
         const body = document.createElement("div");
         body.className = "details-panel-body";
         content.replaceChildren(body);
@@ -47,7 +53,7 @@ export function attachDetailsPanel(views) {
             status.className = "notice";
             status.textContent = "Loading…";
             body.replaceChildren(status);
-            view.render(body, panel.id).catch(error => {
+            view.render(body, panel.id, new URLSearchParams(panel.query)).catch(error => {
                 status.textContent = error.message;
                 status.classList.add("notice-error");
                 const retry = document.createElement("button");
@@ -63,13 +69,14 @@ export function attachDetailsPanel(views) {
     document.addEventListener("click", event => {
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const link = event.target.closest("a[href]");
-        if (!link || link.origin !== location.origin || link.target || link.hasAttribute("download")) return;
+        if (!link || link === fullPage || link.origin !== location.origin || link.target || link.hasAttribute("download")) return;
         if (!Object.hasOwn(views, link.pathname)) return;
-        const id = new URL(link.href).searchParams.get("id");
+        const url = new URL(link.href);
+        const id = url.searchParams.get("id");
         if (!/^\d+$/.test(id ?? "")) return;
 
         event.preventDefault();
-        const state = { ...history.state, imsDetails: { path: link.pathname, id } };
+        const state = { ...history.state, imsDetails: { path: link.pathname, id, query: url.search } };
         if (dialog.open) history.replaceState(state, "");
         else {
             opener = link;

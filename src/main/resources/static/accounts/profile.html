@@ -14,6 +14,12 @@
     <main class="page-shell" id="main-content" data-required-record="profile" data-empty-message="No profile is available.">
         <h1>Profile</h1>
         <p id="feedback" role="status" hidden></p>
+        <form id="picture-form" class="panel form-grid" data-record method="dialog">
+            <div class="profile-picture-header"><div id="profile-avatar" class="profile-avatar" aria-hidden="true"></div><div><h2>Profile picture</h2><p class="supporting-text" id="picture-guidance">JPG or PNG, up to 2 MB.</p></div></div>
+            <div class="field"><label for="picture-file">Choose a picture</label><input id="picture-file" name="file" type="file" accept="image/jpeg,image/png" aria-describedby="picture-guidance" required></div>
+            <div class="actions"><button id="save-picture" type="submit">Upload picture</button><button id="remove-picture" type="button" class="btn-secondary" hidden>Remove picture</button></div>
+            <p id="picture-feedback" role="status" hidden></p>
+        </form>
         <form id="profile-form" class="panel form-grid" data-record method="dialog">
             <div class="field-columns">
                 <div class="field"><label for="firstName">First name</label><input id="firstName" name="firstName" autocomplete="given-name" required></div>
@@ -39,9 +45,14 @@
             </div>
             <div><button type="submit">Change password</button></div>
         </form>
-        <div class="actions" data-record>
+        <section class="panel form-grid" data-record aria-labelledby="account-actions-title">
+            <h2 id="account-actions-title">Account actions</h2>
+            <div class="actions">
             <button id="sign-out" type="button" class="btn-secondary" hidden>Sign out</button>
-        </div>
+                <button id="delete-account" type="button" class="btn-danger">Delete account</button>
+            </div>
+            <p id="deletion-feedback" role="status" hidden></p>
+        </section>
     </main>
 </body>
 </html>

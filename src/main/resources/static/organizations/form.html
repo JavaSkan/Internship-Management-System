@@ -25,6 +25,16 @@
                 <textarea id="description" name="description" rows="4" aria-describedby="description-error"></textarea>
                 <span id="description-error" class="field-error"></span>
             </div>
+            <div class="field" id="organization-industry"><label for="industry">Industry</label><input id="industry" name="industry" maxlength="255"></div>
+            <fieldset class="form-grid">
+                <legend>Contact information</legend>
+                <div class="field"><label for="address">Address</label><input id="address" name="address" autocomplete="street-address" maxlength="255"></div>
+                <div class="field-columns">
+                    <div class="field"><label for="email">Contact email</label><input id="email" name="email" type="email" maxlength="255"></div>
+                    <div class="field"><label for="phoneNumber">Phone number</label><input id="phoneNumber" name="phoneNumber" type="tel" maxlength="255"></div>
+                </div>
+                <div class="field"><label for="website">Website</label><input id="website" name="website" type="url" maxlength="255"></div>
+            </fieldset>
             <div><button type="submit" disabled>Create organization</button></div>
         </form>
         <noscript><p>Enable JavaScript to use this form.</p></noscript>

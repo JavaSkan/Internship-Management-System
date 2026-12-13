@@ -13,25 +13,7 @@
     <header id="site-header" class="site-header"></header>
     <main class="page-shell" id="main-content" data-required-record="internship" data-empty-message="No internship is available.">
         <h1>Internship details</h1>
-        <p id="feedback" role="status" hidden></p>
-        <dl class="record-details" data-record>
-            <dt>Internship</dt><dd id="offerTitle">—</dd>
-            <dt>Company</dt><dd id="companyName">—</dd>
-            <dt>Student</dt><dd id="studentName">—</dd>
-            <dt>Start date</dt><dd id="startDate">—</dd>
-            <dt>End date</dt><dd id="endDate">—</dd>
-            <dt>Status</dt><dd id="status">—</dd>
-        </dl>
-        <p id="cancellation-reason" data-record hidden></p>
-        <form id="internship-cancellation" class="panel form-grid" method="dialog" data-record hidden>
-            <h2>Cancel internship or remove intern</h2>
-            <div class="field">
-                <label for="reason">Cancellation reason</label>
-                <textarea id="reason" name="reason" rows="4" required></textarea>
-            </div>
-            <div><button type="submit">Cancel internship</button></div>
-        </form>
-        <a data-record id="application-link" hidden href="/applications/details.html">View approved application</a>
+        <div id="internship-details" class="details-panel-body" data-record></div>
         <a href="/internships/list.html">All internships</a>
     </main>
 </body>

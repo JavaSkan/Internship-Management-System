@@ -107,13 +107,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/registration",
                                 "/api/registration/resend", "/api/registration/verify", "/accounts/register",
                                 "/accounts/register/verify", "/accounts/register/resend").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/profile",
+                        .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/profile", "/api/profile/picture",
                                 "/api/accounts/me/deletion-eligibility", "/api/accounts/{accountId}/deletion-eligibility",
                                 "/notifications/data", "/notifications/{id}/data").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/auth/logout", "/api/profile", "/api/profile/password",
+                                "/api/profile/picture", "/api/profile/picture/remove",
                                 "/api/accounts/me/delete", "/api/accounts/{accountId}/delete",
                                 "/notifications/{id}/remove", "/notifications/{id}/delete").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/companies/{id:[0-9]+}", "/companies/{id}/follow").access(discovery)
+                        .requestMatchers(HttpMethod.GET, "/companies/following", "/companies/{id:[0-9]+}", "/companies/{id}/follow").access(discovery)
                         .requestMatchers(HttpMethod.POST, "/companies/{id}/follow", "/companies/{id}/unfollow").access(discovery)
                         .requestMatchers(HttpMethod.GET, "/api/offers/reassign").access(companyAdmin)
                         .requestMatchers(HttpMethod.POST, "/api/offers/reassign").access(companyAdmin)
