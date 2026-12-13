@@ -24,8 +24,7 @@ public class RegistrationController {
     }
 
     @GetMapping("/universities")
-    public List<RegistrationOrganizations.Option> universities() {
-        return control.listUniversitiesForRegistration();
+    public List<RegistrationOrganizations.Option> universities() {return control.listUniversitiesForRegistration();
     }
 
     @GetMapping("/companies")

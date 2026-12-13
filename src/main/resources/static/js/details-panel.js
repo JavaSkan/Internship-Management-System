@@ -1,0 +1,94 @@
+export function attachDetailsPanel(views) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "details-panel";
+    dialog.setAttribute("aria-labelledby", "details-panel-title");
+    dialog.innerHTML = `
+        <header class="details-panel-header">
+            <h2 id="details-panel-title"></h2>
+            <button class="btn-secondary" type="button" autofocus>Close</button>
+        </header>
+        <div class="details-panel-content"></div>`;
+    document.body.append(dialog);
+
+    const heading = dialog.querySelector("h2");
+    const close = dialog.querySelector("button");
+    const content = dialog.querySelector(".details-panel-content");
+    let opener;
+    let closing = false;
+
+    function update() {
+        closing = false;
+        const panel = history.state?.imsDetails;
+        const view = panel && Object.hasOwn(views, panel.path) ? views[panel.path] : null;
+        if (!view) {
+            if (dialog.open) dialog.close();
+            content.replaceChildren();
+            if (opener?.isConnected) opener.focus({ preventScroll: true });
+            else if (opener) {
+                const title = document.querySelector("main h1");
+                if (title) {
+                    title.tabIndex = -1;
+                    title.focus({ preventScroll: true });
+                }
+            }
+            opener = null;
+            return;
+        }
+
+        heading.textContent = view.title;
+        const body = document.createElement("div");
+        body.className = "details-panel-body";
+        content.replaceChildren(body);
+        content.scrollTop = 0;
+        if (!dialog.open) dialog.showModal();
+        function load() {
+            const status = document.createElement("p");
+            status.setAttribute("role", "status");
+            status.className = "notice";
+            status.textContent = "Loading…";
+            body.replaceChildren(status);
+            view.render(body, panel.id).catch(error => {
+                status.textContent = error.message;
+                status.classList.add("notice-error");
+                const retry = document.createElement("button");
+                retry.type = "button";
+                retry.textContent = "Retry";
+                retry.addEventListener("click", load);
+                body.replaceChildren(status, retry);
+            });
+        }
+        load();
+    }
+
+    document.addEventListener("click", event => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.target.closest("a[href]");
+        if (!link || link.origin !== location.origin || link.target || link.hasAttribute("download")) return;
+        if (!Object.hasOwn(views, link.pathname)) return;
+        const id = new URL(link.href).searchParams.get("id");
+        if (!/^\d+$/.test(id ?? "")) return;
+
+        event.preventDefault();
+        const state = { ...history.state, imsDetails: { path: link.pathname, id } };
+        if (dialog.open) history.replaceState(state, "");
+        else {
+            opener = link;
+            history.pushState(state, "");
+        }
+        update();
+    });
+
+    function closePanel() {
+        if (closing) return;
+        closing = true;
+        history.back();
+    }
+
+    close.addEventListener("click", closePanel);
+    dialog.addEventListener("cancel", event => {
+        event.preventDefault();
+        closePanel();
+    });
+    window.addEventListener("popstate", update);
+    update();
+}

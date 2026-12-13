@@ -12,12 +12,11 @@
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header id="site-header" class="site-header"></header>
     <main class="page-shell" id="main-content" data-required-record="offer" data-empty-message="Select an offer before submitting an application.">
-        <h1>Submit application</h1>
-        <p id="feedback" role="status" hidden></p>
-        <p data-record id="offer-description"></p>
+        <h1 id="submission-heading" tabindex="-1">Apply for an internship</h1>
+        <p class="supporting-text" data-record id="offer-description"></p>
         <div class="actions">
             <a href="/offers/list.html">Browse offers</a>
-            <a href="/documents/list.html">Manage documents</a>
+            <a href="/applications/list.html">My applications</a>
         </div>
         <form id="application-form" data-record class="panel form-grid" method="post" enctype="multipart/form-data" action="/api/applications">
             <p>Attach one CV and one cover letter. Use saved documents or upload PDFs up to 5 MB each.</p>
@@ -50,8 +49,13 @@
                 </div>
             </fieldset>
             <div class="field"><label for="motivation">Motivation (optional)</label><textarea id="motivation" name="motivation" rows="4"></textarea></div>
-            <div><button type="submit">Submit application</button></div>
+            <p id="feedback" class="notice notice-error" role="alert" tabindex="-1" hidden></p>
+            <div class="actions"><button type="submit">Submit application</button><a href="/documents/list.html">Manage saved documents</a></div>
         </form>
+        <section id="submission-confirmation" class="panel form-grid" hidden>
+            <p>Your application status is Pending. You can follow its progress in My applications.</p>
+            <div class="actions"><a id="view-submission" href="/applications/list.html" class="btn">View application</a></div>
+        </section>
     </main>
 </body>
 </html>

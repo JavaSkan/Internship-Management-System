@@ -1,10 +1,9 @@
 import { requestJson } from "./api.js?v=prototype-1";
 import { feedback, livePageData, setText } from "./page.js?v=prototype-1";
+import { renderStudentDashboard } from "./student-dashboard.js";
 
 const offers = ["Offers", "/offers/list.html", "/api/offers", data => data.length];
 const applications = ["Applications", "/applications/list.html", "/api/applications", data => data.applications.length];
-const accepted = ["Awaiting your confirmation", "/applications/list.html?acceptedOnly=true", "/api/applications?acceptedOnly=true",
-    data => data.applications.length];
 const internships = ["Internships", "/internships/list.html", "/api/internships", data => data.internships.length];
 const organization = ["Organization", "/organizations/details.html", "/organizations/data", data => data.organization.name];
 const members = ["Pending member requests", "/organizations/member-verification.html", "/organizations/member-requests", data => data.length];
@@ -39,14 +38,15 @@ if (!account) {
     });
 
     const rows = [];
-    if (account.accessLevel === "ORGANIZATION_CREATION") {
+    if (account.userType === "STUDENT") {
+        document.getElementById("dashboard-data").hidden = true;
+        await renderStudentDashboard(account);
+    } else if (account.accessLevel === "ORGANIZATION_CREATION") {
         rows.push(["Create organization", "/organizations/form.html"]);
     } else if (account.accessLevel === "RESTRICTED") {
         status.textContent += " · Account access is restricted.";
-        if (account.userType === "STUDENT" && account.accountStatus === "PENDING") rows.push(offers);
     } else {
         rows.push(...({
-            STUDENT: [offers, accepted, applications, ["Saved documents", "/documents/list.html", "/documents", data => data.length], internships],
             COMPANY_RECRUITER: [["Publish an offer", "/offers/form.html"], ["Assigned offers", ...offers.slice(1)], applications, internships],
             COMPANY_ADMIN: [organization, members, ["Company offers", ...offers.slice(1)]],
             UNIVERSITY_ADMIN: [organization, members,
@@ -54,7 +54,7 @@ if (!account) {
                 internships, ["University reposts", "/organizations/reposts.html"]]
         })[account.userType]);
     }
-    rows.push(notifications);
+    if (account.userType !== "STUDENT") rows.push(notifications);
     const list = document.getElementById("dashboard-data");
     await Promise.all(rows.map(async ([label, href, endpoint, summarize]) => {
         const link = document.createElement("a");

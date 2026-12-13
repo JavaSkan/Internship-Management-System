@@ -1,8 +1,10 @@
-import { addOption, detailsLink, feedback, fillForm, livePageData, recordItem,
+import { addOption, detailsLink, feedback, fillForm, livePageData,
     setText, statusLabel } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
+import { applicationDetailsPath, applicationDetailsView, applicationsUrl as base, getApplication,
+    renderApplication, requestApplication as request } from "./application-details.js";
+import { attachDetailsPanel } from "./details-panel.js";
 
-const base = "/api/applications";
 const params = new URLSearchParams(location.search);
 const id = params.get("id");
 const offerId = params.get("offerId");
@@ -11,17 +13,10 @@ const form = document.getElementById("application-form");
 const decisionForm = document.getElementById("decision-form");
 const detailUrl = id ? base + "/" + encodeURIComponent(id) : null;
 
-function request(url, options) {
-    return requestJson(url, options, {
-        signIn: "Sign in to access applications.",
-        failure: "The application request could not be completed."
-    });
-}
-
 const data = await livePageData(() => {
     if (list) return request(base + (params.get("acceptedOnly") === "true" ? "?acceptedOnly=true" : ""));
     if (form) return offerId ? request(base + "/form?offerId=" + encodeURIComponent(offerId)) : {};
-    return detailUrl ? request(detailUrl) : {};
+    return detailUrl ? getApplication(id) : {};
 });
 
 if (list) {
@@ -36,9 +31,9 @@ if (list) {
         empty.textContent = "No applications are awaiting university approval.";
     } else if (recruiter) {
         empty.textContent = "No applications for your assigned offers.";
-    } else if (acceptedOnly) {
-        setText("applications-heading", "Accepted applications");
-        empty.textContent = "No accepted applications are waiting for your confirmation.";
+    } else if (role === "STUDENT") {
+        setText("applications-heading", acceptedOnly ? "Accepted applications" : "My applications");
+        if (acceptedOnly) empty.textContent = "No accepted applications are waiting for your confirmation.";
     }
     document.getElementById("browse-offers").hidden = university || recruiter;
     const filter = document.getElementById("application-filter");
@@ -51,11 +46,13 @@ if (list) {
     setText("application-party", party);
     empty.hidden = applications.length > 0;
     list.closest("table").hidden = applications.length === 0;
+    if (role === "STUDENT") attachDetailsPanel({ [applicationDetailsPath]: applicationDetailsView });
     for (const application of applications) {
-        const path = university ? "/applications/review.html?stage=university" : "/applications/details.html";
+        const path = university ? "/applications/review.html?stage=university" : applicationDetailsPath;
         const title = detailsLink(path, application.id, application.offerTitle || "Application " + application.id);
         const row = list.insertRow();
         row.setAttribute("role", "row");
+        row.dataset.applicationId = application.id;
         for (const [label, value] of [
             ["Internship", title],
             [party, (university || recruiter ? application.studentName : application.companyName) || "—"],
@@ -66,21 +63,38 @@ if (list) {
             heading.setAttribute("aria-hidden", "true");
             heading.textContent = label;
             const content = document.createElement("span");
-            if (label === "Status") content.className = "status-chip";
+            if (label === "Status") {
+                content.className = "status-chip";
+                content.dataset.status = application.status;
+            }
             content.append(value);
             const cell = row.insertCell();
             cell.setAttribute("role", "cell");
             cell.append(heading, content);
         }
     }
+    document.addEventListener("applicationstatuschange", ({ detail }) => {
+        const row = list.querySelector(`[data-application-id="${CSS.escape(String(detail.id))}"]`);
+        if (!row) return;
+        if (acceptedOnly && detail.status !== "ACCEPTED") {
+            row.remove();
+            empty.hidden = list.rows.length > 0;
+            list.closest("table").hidden = list.rows.length === 0;
+            return;
+        }
+        const status = row.querySelector(".status-chip");
+        status.textContent = statusLabel(detail.status);
+        status.dataset.status = detail.status;
+    });
 }
 
 if (form && data.offer) {
+    attachDetailsPanel({ [applicationDetailsPath]: applicationDetailsView });
     const fields = form.elements;
     setText("offer-description", [data.offer.title, data.offer.companyName].filter(Boolean).join(" · "));
     for (const file of data.cvs || []) addOption(fields.cvId, file.id, file.fileName);
     for (const file of data.coverLetters || []) addOption(fields.coverLetterId, file.id, file.fileName);
-    fillForm({ cvId: data.currentCvId,  });
+    fillForm({ cvId: data.currentCvId ?? "" });
     for (const file of data.documents || []) {
         const label = document.createElement("label");
         const checkbox = document.createElement("input");
@@ -96,13 +110,15 @@ if (form && data.offer) {
     }
     form.addEventListener("submit", event => {
         event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        if (button.disabled) return;
         if ((!fields.cvId.value && !fields.cvFile.files.length) || (!fields.coverLetterId.value && !fields.coverLetterFile.files.length)) {
-            feedback("Select or upload one CV and one cover letter.");
+            submissionError("Select or upload one CV and one cover letter.");
             return;
         }
         const uploads = [...fields.cvFile.files, ...fields.coverLetterFile.files, ...fields.supportingFiles.files];
         if (uploads.some(file => file.size > 5 * 1024 * 1024)) {
-            feedback("Each PDF must be at most 5 MB.");
+            submissionError("Each PDF must be at most 5 MB.");
             return;
         }
         const payload = new FormData(form);
@@ -110,11 +126,21 @@ if (form && data.offer) {
             if (!fields[name].value) payload.delete(name);
         }
         payload.set("offerId", data.offer.id);
-        perform(form.querySelector("button"), async () => {
+        perform(button, async () => {
             const result = await request(base, { method: "POST", body: payload });
-            location.assign("/applications/details.html?id=" + result.id);
-        });
+            form.hidden = true;
+            document.getElementById("view-submission").href = detailsLink(applicationDetailsPath, result.id, "").href;
+            document.getElementById("submission-confirmation").hidden = false;
+            const title = document.getElementById("submission-heading");
+            title.textContent = "Application submitted";
+            title.focus();
+        }, submissionError);
     });
+}
+
+function submissionError(message) {
+    feedback(message);
+    document.getElementById("feedback").focus();
 }
 
 if (decisionForm && data.application) {
@@ -145,60 +171,17 @@ if (decisionForm && data.application) {
     });
 }
 
-const actions = document.getElementById("application-actions");
-if (actions && data.application) {
-    for (const name of ["offerTitle", "companyName", "studentName"]) setText(name, data.application[name]);
-    setText("status", statusLabel(data.application.status));
-    setText("motivation", data.motivation);
-    setText("decisionReason", data.decisionReason);
-    setText("reserved-dates", data.reservedStartDate ? data.reservedStartDate + " – " + data.reservedEndDate : null);
-    if (data.studentProfile) {
-        setText("academic-year", data.studentProfile.academicYear);
-        setText("specialization", data.studentProfile.specialization);
-        document.getElementById("student-profile").hidden = false;
-    }
-    for (const file of data.submittedDocuments || []) {
-        const title = document.createElement("a");
-        title.href = detailUrl + "/documents/" + encodeURIComponent(file.id);
-        title.textContent = file.fileName;
-        document.getElementById("documents").append(recordItem(title, [statusLabel(file.type)]));
-    }
-    if (data.canReview) {
-        const path = data.reviewStage === "university" ? "/applications/review.html?stage=university" : "/applications/review.html";
-        actions.append(detailsLink(path, data.application.id, "Review application"));
-    }
-    if (data.canConfirm) actions.append(applicationAction("Confirm acceptance", "confirm"));
-    if (data.canWithdraw) actions.append(applicationAction("Withdraw application", "withdraw"));
-    if (data.application.status === "APPROVED") {
-        const internships = document.createElement("a");
-        internships.href = "/internships/list.html";
-        internships.textContent = "View approved internships";
-        actions.append(internships);
-    }
-}
+const details = document.getElementById("application-details");
+if (details && data.application) renderApplication(details, data);
 
-function applicationAction(label, path) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = label;
-    button.addEventListener("click", () => {
-        if (path === "withdraw" && !window.confirm("Withdraw this application?")) return;
-        perform(button, async () => {
-            await request(detailUrl + "/" + path, { method: "POST" });
-            location.reload();
-        });
-    });
-    return button;
-}
-
-async function perform(button, action) {
+async function perform(button, action, showError = feedback) {
     button.disabled = true;
     feedback("");
     try {
         await requestJson("/api/auth/csrf");
         await action();
     } catch (error) {
-        feedback(error.message);
+        showError(error.message);
     } finally {
         button.disabled = false;
     }

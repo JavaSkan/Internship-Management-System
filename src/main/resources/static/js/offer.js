@@ -1,5 +1,7 @@
 import { addOption, detailsLink, feedback, fillForm, livePageData, recordItem, setText, statusLabel } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
+import { applicationUrl, offerDetailsPath, offerDetailsView } from "./offer-details.js";
+import { attachDetailsPanel } from "./details-panel.js";
 
 const endpoint = "/api/offers";
 const search = document.querySelector("form[role=search]");
@@ -47,11 +49,13 @@ if (search) {
     publish.hidden = !data.canPublish;
     publish.href = "/offers/form.html";
     document.getElementById("empty").hidden = offers.length > 0;
+    if (data.role === "STUDENT") attachDetailsPanel({ [offerDetailsPath]: offerDetailsView });
     for (const offer of offers) {
-        const title = offer.id == null ? offer.title : detailsLink("/offers/details.html", offer.id, offer.title);
+        const title = offer.id == null ? offer.title : detailsLink(offerDetailsPath, offer.id, offer.title);
+        const actions = offer.canApply && offer.id != null ? [applyLink(offer)] : [];
         document.getElementById("offers").append(recordItem(title, [
             offer.companyName, offer.location, statusLabel(offer.status)
-        ]));
+        ], actions));
     }
 }
 if (data.offer) {
@@ -62,12 +66,21 @@ if (data.offer) {
     setText("internshipType", data.offer.internshipType === "PFE" ? "Final-year project" : "Internship");
     const apply = document.getElementById("apply");
     apply.hidden = !data.offer.canApply;
-    apply.href = "/applications/submit.html?" + new URLSearchParams({ offerId: data.offer.id });
+    apply.href = applicationUrl(data.offer.id);
     if (data.offer.canFollow && data.offer.companyId != null) {
         details.href = "/companies/details.html?id=" + encodeURIComponent(data.offer.companyId);
         details.hidden = false;
     }
     if (data.offer.canManage) showOfferActions(data.offer);
+}
+
+function applyLink(offer) {
+    const link = document.createElement("a");
+    link.href = applicationUrl(offer.id);
+    link.className = "btn";
+    link.textContent = "Apply";
+    link.setAttribute("aria-label", `Apply for ${offer.title}`);
+    return link;
 }
 
 if (publication) {
