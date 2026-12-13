@@ -21,6 +21,7 @@ import java.util.Objects;
 public class Notification {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "notification_id")
     private Long notificationId;
 
     @Enumerated(EnumType.STRING)
@@ -33,8 +34,11 @@ public class Notification {
     @Column(nullable = false)
     private Instant createdAt;
 
+    @Column(name = "read_at")
     private Instant readAt;
+    @Column(name = "application_id")
     private Long applicationId;
+    @Column(name = "offer_id")
     private Long offerId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

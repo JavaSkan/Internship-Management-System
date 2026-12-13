@@ -16,6 +16,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -26,9 +27,11 @@ import java.util.Objects;
 import java.util.Set;
 
 @Entity
+@Table(name = "internship_offer")
 public class InternshipOffer {
     @Id
     @GeneratedValue
+    @Column(name = "offer_id")
     private Long offerId;
 
     @Column(nullable = false)

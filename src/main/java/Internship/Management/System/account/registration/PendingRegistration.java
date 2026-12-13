@@ -43,15 +43,20 @@ public class PendingRegistration {
     @Column(nullable = false)
     private String lastName;
 
+    @Column(name = "phone_number")
     private String phoneNumber;
+    @Column(name = "student_number")
     private String studentNumber;
+    @Column(name = "academic_year")
     private String academicYear;
+    @Column(name = "specialization")
     private String specialization;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private RegistrationContext.OrganizationMode organizationMode;
 
+    @Column(name = "organization_id")
     private Long organizationId;
 
     @OneToMany(mappedBy = "pendingRegistration", cascade = CascadeType.ALL, orphanRemoval = true)

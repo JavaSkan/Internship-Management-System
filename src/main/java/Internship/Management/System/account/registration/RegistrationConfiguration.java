@@ -7,7 +7,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.security.SecureRandom;
 import java.time.Clock;
-import java.util.List;
 @Configuration
 public class RegistrationConfiguration {
     @Bean @ConditionalOnMissingBean PasswordEncoder passwordEncoder() { return PasswordEncoderFactories.createDelegatingPasswordEncoder(); }
@@ -17,14 +16,5 @@ public class RegistrationConfiguration {
         TransactionTemplate template = new TransactionTemplate(manager);
         template.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         return template;
-    }
-    @Bean @ConditionalOnMissingBean(RegistrationOrganizations.class)
-    RegistrationOrganizations unavailableOrganizations() {
-        return new RegistrationOrganizations() {
-            private UnsupportedOperationException unavailable() { return new UnsupportedOperationException("M3 registration organization directory adapter is unavailable"); }
-            public List<Option> listUniversities() { throw unavailable(); }
-            public List<Option> listCompanies() { throw unavailable(); }
-            public boolean exists(Internship.Management.System.account.UserType type, Long id) { throw unavailable(); }
-        };
     }
 }

@@ -19,17 +19,26 @@ import java.util.Set;
 import java.util.Objects;
 
 @Entity
+@Table(name="university")
 public class University implements Organization {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "university_id")
     private Long universityId;
 
+
+    @Column(name = "name")
     private String name;
+    @Column(name = "description")
     private String description;
+    @Column(name = "address")
     private String address;
+    @Column(name = "email")
     private String email;
+    @Column(name = "phone_number")
     private String phoneNumber;
+    @Column(name = "website")
     private String website;
 
     @OneToOne(optional = false)

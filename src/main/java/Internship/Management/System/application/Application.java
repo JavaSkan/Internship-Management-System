@@ -21,9 +21,11 @@ import java.util.UUID;
 public class Application {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "application_id")
     private Long applicationId;
 
     @Version
+    @Column(name = "version")
     private long version;
 
     // External records are referenced by their shared IDs until the owners' mappings are available.
@@ -47,11 +49,17 @@ public class Application {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private ApplicationStatus status;
+    @Column(name = "recruiter_decision_at")
     private LocalDateTime recruiterDecisionAt;
+    @Column(name = "student_confirmed_at")
     private LocalDateTime studentConfirmedAt;
+    @Column(name = "university_decision_at")
     private LocalDateTime universityDecisionAt;
+    @Column(name = "accepted_by")
     private UUID acceptedBy;
+    @Column(name = "reserved_start_date")
     private LocalDate reservedStartDate;
+    @Column(name = "reserved_end_date")
     private LocalDate reservedEndDate;
 
     @Column(columnDefinition = "text")

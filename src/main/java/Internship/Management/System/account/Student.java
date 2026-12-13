@@ -1,9 +1,22 @@
 package Internship.Management.System.account;
 
 import Internship.Management.System.application.Application;
+import Internship.Management.System.application.ApplicationControl;
+import Internship.Management.System.application.ApplicationRepository;
+import Internship.Management.System.application.ApplicationView;
+import Internship.Management.System.application.submission.SubmissionRequest;
+import Internship.Management.System.application.submission.SubmissionRequest.FileSelection;
+import Internship.Management.System.account.access.AccessLevel;
+import Internship.Management.System.account.access.LoginControl;
 import Internship.Management.System.document.Document;
+import Internship.Management.System.document.DocumentControl;
 import Internship.Management.System.internship.Internship;
+import Internship.Management.System.internship.InternshipType;
 import Internship.Management.System.offer.InternshipOffer;
+import Internship.Management.System.offer.OfferControl;
+import Internship.Management.System.offer.OfferFilters;
+import Internship.Management.System.offer.OfferRepository;
+import Internship.Management.System.offer.OfferView;
 import Internship.Management.System.organization.*;
 import Internship.Management.System.notification.INotificationManagement;
 import Internship.Management.System.notification.NotificationEvent;
@@ -12,7 +25,9 @@ import java.util.List;
 import Internship.Management.System.document.DocumentType;
 import Internship.Management.System.offer.OfferObserver;
 import org.springframework.web.multipart.MultipartFile;
-import java.util.ArrayList;
+import org.springframework.security.access.AccessDeniedException;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.Map;
 import java.util.Objects;
 
@@ -30,13 +45,9 @@ public class Student extends User implements OfferObserver {
     @JoinColumn(name = "university_id", nullable = false)
     private University university;
 
-    // Other modules own document, application and follow data.
-    @Transient private List<Document> profileDocuments = new ArrayList<>();
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "current_cv_id")
     private Document currentCV;
-    @Transient private List<Application> applications = new ArrayList<>();
-    @Transient private List<Company> followedCompanies = new ArrayList<>();
 
     protected Student() { }
     public Student(ProfileData profile, String passwordHash, boolean emailVerified,
@@ -60,9 +71,19 @@ public class Student extends User implements OfferObserver {
         academicYear = year;
         specialization = subject;
     }
-    public Document uploadProfileDocument(MultipartFile file, DocumentType type) { throw unavailable("M3 document upload"); }
-    public List<Document> getMyDocuments() { throw unavailable("M3 document retrieval"); }
-    public void deleteDocument(Document document) { throw unavailable("M3 document deletion"); }
+    public Document uploadProfileDocument(MultipartFile file, DocumentType type) {
+        try {
+            return activeRequest().service(DocumentControl.class).uploadProfileDocument(this, file, type);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
+    }
+    public List<Document> getMyDocuments() {
+        return activeRequest().service(DocumentControl.class).getMyDocuments(this);
+    }
+    public void deleteDocument(Document document) {
+        activeRequest().service(DocumentControl.class).deleteDocument(this, document.getDocumentId());
+    }
     public void setCurrentCV(Document document) {
         if (document != null && (!document.isCV() || document.getProfileOwner() == null
                 || !getUserId().equals(document.getProfileOwner().getUserId()))) {
@@ -71,17 +92,60 @@ public class Student extends User implements OfferObserver {
         currentCV = document;
     }
     public Document getCV() { return currentCV; }
-    public List<InternshipOffer> browseOffers() { throw unavailable("M4 open-offer retrieval"); }
-    public List<InternshipOffer> searchOffers(String keyword, Map<String, String> filters) { throw unavailable("M4 offer search"); }
+    public List<InternshipOffer> browseOffers() { return searchOffers(null, Map.of()); }
+    public List<InternshipOffer> searchOffers(String keyword, Map<String, String> filters) {
+        var request = AccountRequest.forUser(this);
+        String type = filters == null ? null : filters.get("internshipType");
+        String location = filters == null ? null : filters.get("location");
+        var criteria = new OfferFilters(type == null || type.isBlank() ? null : InternshipType.valueOf(type.strip()), location);
+        var ids = request.service(OfferControl.class).searchOpenOffers(request.principal(), keyword, criteria)
+                .stream().map(OfferView::offerId).toList();
+        return AccountRequest.records(request.service(OfferRepository.class), ids, InternshipOffer::getOfferId);
+    }
     public Application apply(InternshipOffer offer, Document cv, Document coverLetter,
-                             List<Document> additionalFiles, String motivation) { throw unavailable("M2 application submission"); }
-    public void confirmApplication(Application application) { throw unavailable("M2 student confirmation"); }
-    public void withdrawApplication(Application application) { throw unavailable("M2 application withdrawal"); }
-    public List<Application> viewApplications() { throw unavailable("M2 application retrieval"); }
-    public List<Internship> viewInternships() { throw unavailable("M5 internship retrieval"); }
+                             List<Document> additionalFiles, String motivation) {
+        var request = activeRequest();
+        var control = request.service(ApplicationControl.class);
+        var submission = new SubmissionRequest(control.authenticatedAccount(request.principal()), offer.getOfferId(),
+                selection(cv), selection(coverLetter),
+                additionalFiles == null ? List.of() : additionalFiles.stream().map(Student::selection).toList(), motivation);
+        return request.service(ApplicationRepository.class).findById(control.submitApplication(submission)).orElseThrow();
+    }
+    private static FileSelection selection(Document document) {
+        if (document == null) return null;
+        return new FileSelection(Objects.requireNonNull(document.getDocumentId(), "A saved document is required"), null);
+    }
+    public void confirmApplication(Application application) {
+        var request = activeRequest();
+        var control = request.service(ApplicationControl.class);
+        control.confirmApplication(control.authenticatedAccount(request.principal()), application.getApplicationId());
+    }
+    public void withdrawApplication(Application application) {
+        var request = activeRequest();
+        var control = request.service(ApplicationControl.class);
+        control.withdrawApplication(control.authenticatedAccount(request.principal()), application.getApplicationId());
+    }
+    public List<Application> viewApplications() {
+        var request = activeRequest();
+        var control = request.service(ApplicationControl.class);
+        var ids = control.getApplications(control.authenticatedAccount(request.principal()), false)
+                .applications().stream().map(ApplicationView.Summary::id).toList();
+        return AccountRequest.records(request.service(ApplicationRepository.class), ids, Application::getApplicationId);
+    }
+    public List<Internship> viewInternships() { return activeRequest().internships(); }
     public void follow(Company company) { company.addFollower(this); }
     public void unfollow(Company company) { company.removeFollower(this); }
-    public Document viewDocument(Long documentId) { throw unavailable("M3 authorized document access"); }
+    public Document viewDocument(Long documentId) {
+        return activeRequest().service(DocumentControl.class).requireOwnedDocument(this, documentId);
+    }
+
+    private AccountRequest activeRequest() {
+        var request = AccountRequest.forUser(this);
+        if (request.service(LoginControl.class).accessFor(request.principal()) != AccessLevel.FULL_ROLE_ACCESS) {
+            throw new AccessDeniedException("Active student access is required");
+        }
+        return request;
+    }
     @Override
     public void onOfferPublished(InternshipOffer offer, INotificationManagement notifications) {
         if (getEmailVerified() && getAccountStatus() != AccountStatus.REJECTED) {

@@ -7,7 +7,9 @@ import java.util.UUID;
 @Entity
 @Table(name="institutional_review_requests")
 public class InstitutionalReviewRequest {
-    @Id private UUID requestId;
+    @Id
+    @Column(name = "request_id")
+    private UUID requestId;
     @OneToOne(optional=false, fetch=FetchType.LAZY)
     @JoinColumn(name="applicant_id",nullable=false,unique=true)
     private User applicant;

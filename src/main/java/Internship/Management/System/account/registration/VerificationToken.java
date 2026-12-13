@@ -33,6 +33,7 @@ public class VerificationToken {
     @Column(nullable = false, updatable = false)
     private Instant expiresAt;
 
+    @Column(name = "consumed_at")
     private Instant consumedAt;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -40,6 +41,7 @@ public class VerificationToken {
     private PendingRegistration pendingRegistration;
 
     @Version
+    @Column(name = "version")
     private Long version;
 
     // Only the issuing SD01 transaction needs the bearer URL; never persisted.

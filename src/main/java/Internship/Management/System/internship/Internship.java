@@ -21,9 +21,11 @@ public class Internship {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "internship_id")
     private Long internshipId;
 
     @Version
+    @Column(name = "version")
     private long version;
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)

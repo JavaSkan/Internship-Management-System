@@ -7,20 +7,28 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
+@Table(name = "document")
 public class Document {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "document_id")
     private Long documentId;
 
+    @Column(name = "file_name")
     private String fileName;
+    @Column(name = "storage_key")
     private String storageKey;
+    @Column(name = "file_size")
     private Long fileSize;
+    @Column(name = "mime_type")
     private String mimeType;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "type")
     private DocumentType type;
 
+    @Column(name = "uploaded_at")
     private LocalDateTime uploadedAt;
 
     @ManyToOne

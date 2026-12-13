@@ -17,18 +17,27 @@ import java.util.Set;
 import java.util.UUID;
 
 @Entity
+@Table(name = "company")
 public class Company implements Organization {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "company_id")
     private Long companyId;
 
+    @Column(name = "name")
     private String name;
+    @Column(name = "description")
     private String description;
+    @Column(name = "industry")
     private String industry;
+    @Column(name = "address")
     private String address;
+    @Column(name = "email")
     private String email;
+    @Column(name = "phone_number")
     private String phoneNumber;
+    @Column(name = "website")
     private String website;
 
     @OneToOne(optional = false)

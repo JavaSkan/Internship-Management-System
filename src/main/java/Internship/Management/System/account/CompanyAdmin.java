@@ -3,6 +3,8 @@ package Internship.Management.System.account;
 import Internship.Management.System.offer.InternshipOffer;
 import Internship.Management.System.organization.Company;
 import Internship.Management.System.organization.Organization;
+import Internship.Management.System.organization.InstitutionalVerificationControl;
+import Internship.Management.System.offer.OfferControl;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.OneToOne;
@@ -46,9 +48,20 @@ public class CompanyAdmin extends Administrator {
         organization.assignAdministrator(this);
         return organization;
     }
-    public void verifyRecruiter(CompanyRecruiter recruiter) { throw unavailable("M1 institutional verification with M3 membership checks"); }
-    public void rejectRecruiter(CompanyRecruiter recruiter) { throw unavailable("M1 institutional rejection with M3 membership checks"); }
-    public List<CompanyRecruiter> viewRecruiters() { throw unavailable("M3 company membership retrieval"); }
-    public void deleteRecruiterAccount(CompanyRecruiter recruiter) { throw unavailable("M1 authorized account cleanup"); }
-    public void reassignOffers(List<InternshipOffer> offers, CompanyRecruiter targetHR) { throw unavailable("M4 atomic offer reassignment"); }
+    public void verifyRecruiter(CompanyRecruiter recruiter) { decideRecruiter(recruiter, AccountStatus.ACTIVE); }
+    public void rejectRecruiter(CompanyRecruiter recruiter) { decideRecruiter(recruiter, AccountStatus.REJECTED); }
+    private void decideRecruiter(CompanyRecruiter recruiter, AccountStatus status) {
+        var request = AccountRequest.forUser(this);
+        request.service(InstitutionalVerificationControl.class).submitDecision(request.principal(), recruiter.getUserId(), status);
+    }
+    public List<CompanyRecruiter> viewRecruiters() { return readOwnOrganization(organization -> ((Company) organization).getRecruiters()); }
+    public void deleteRecruiterAccount(CompanyRecruiter recruiter) {
+        var request = AccountRequest.forUser(this);
+        request.service(AccountControl.class).requestDeletion(request.principal(), recruiter.getUserId());
+    }
+    public void reassignOffers(List<InternshipOffer> offers, CompanyRecruiter targetHR) {
+        var request = AccountRequest.forUser(this);
+        request.service(OfferControl.class).reassignOffers(request.principal(),
+                offers.stream().map(InternshipOffer::getOfferId).toList(), targetHR.getUserId());
+    }
 }

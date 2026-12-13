@@ -305,6 +305,12 @@ The three M1 landing views receive `userId` (UUID), `userType` (UserType) and `a
 
 The final Maven regression compiled and passed all 113 tests, including 10 login and session HTTP tests and the Spring startup smoke test. The run used local H2 and did not connect to Neon.
 
+## Legacy actor method integration
+
+The account entity methods in the class diagram keep their declared parameters, visibility and return types. Operations that need persistence, access checks, storage or notifications use the authenticated MVC request and delegate to the current module controls. Controller entry points continue to use those controls directly. An actor method requires the same signed-in account as its receiver, except the candidate-side rejection method delegates to SD06 to authorize the rejecting incumbent. The registration fallback was removed because the current checkout provides OrganizationDirectory.
+
+Two recruiter declarations still need a contract decision. `createOffer()` has no input for the offer details required by SD08. The implemented publication control accepts OfferDetails. `viewStudentProfile(Student)` returns void and supplies no application identity for scoped profile access. The implemented application details flow returns the authorized profile for an application ID.
+
 ## Source references
 
 All supplied from the [project Drive folder](https://drive.google.com/drive/folders/1pE20v5qYJOkaHJVAxrQJ4T5K95rM9sm5); retrieved 2026-12-11. Use diagram page IDs/names to locate rules.

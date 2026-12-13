@@ -22,6 +22,7 @@ public abstract class User {
     private static final PasswordEncoder PASSWORD_ENCODER = PasswordEncoderFactories.createDelegatingPasswordEncoder();
 
     @Id
+    @Column(name = "user_id")
     private UUID userId;
     @Column(nullable = false)
     private String firstName;
@@ -31,6 +32,7 @@ public abstract class User {
     private String email;
     @Column(nullable = false)
     private String passwordHash;
+    @Column(name = "phone_number")
     private String phoneNumber;
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -42,7 +44,9 @@ public abstract class User {
 
     // M1 registration provenance, not a replacement for M3 organization relationships.
     @Enumerated(EnumType.STRING)
+    @Column(name = "registration_mode")
     private RegistrationContext.OrganizationMode registrationMode;
+    @Column(name = "registration_organization_id")
     private Long registrationOrganizationId;
 
     //Transient means that JPA will not take it into consideration to sync it with the Database.
@@ -140,8 +144,15 @@ public abstract class User {
     private void checkPersistenceDependencies() { requirePersistenceMappings(); }
     /** Fail rather than silently dropping an unmapped organization relationship. */
     protected void requirePersistenceMappings() { }
-    public int deleteAccount() { throw unavailable("AccountControl deletion and cleanup"); }
-    public List<Notification> viewNotifications() { throw unavailable("M5 notification retrieval"); }
+    public int deleteAccount() {
+        var request = AccountRequest.forUser(this);
+        return request.service(AccountControl.class).requestDeletion(request.principal(), getUserId())
+                == AccountControl.DeletionStatus.DELETED ? 200 : 202;
+    }
+    public List<Notification> viewNotifications() {
+        return AccountRequest.forUser(this)
+                .service(Internship.Management.System.notification.INotificationManagement.class).getUserNotifications(this);
+    }
     protected static UnsupportedOperationException unavailable(String dependency) {
         return new UnsupportedOperationException(dependency + " is not implemented");
     }

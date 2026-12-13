@@ -9,7 +9,9 @@ import java.util.UUID;
 @Entity
 @Table(name="succession_requests")
 public class SuccessionRequest {
-    @Id private UUID requestId;
+    @Id
+    @Column(name = "request_id")
+    private UUID requestId;
     @ManyToOne(optional=false,fetch=FetchType.LAZY)
     @JoinColumn(name="candidate_id",nullable=false) private UniversityAdmin candidate;
     // M3 University is not an entity yet; never silently discard this relationship.
