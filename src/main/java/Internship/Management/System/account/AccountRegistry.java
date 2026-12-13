@@ -185,6 +185,13 @@ public class AccountRegistry implements ApplicationPorts.Accounts {
         if (email == null || email.isBlank()) return Optional.empty();
         return pending.findForUpdate(email.strip().toLowerCase(Locale.ROOT));
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void erasePendingRegistration(User account) {
+        // Entity removal cascades to all tokens attached to each matching registration.
+        pending.deleteAll(pending.findAllForErasure(account.getEmail().strip()));
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void invalidatePreviousTokens(PendingRegistration registration) {
         Objects.requireNonNull(registration).invalidatePreviousTokens();

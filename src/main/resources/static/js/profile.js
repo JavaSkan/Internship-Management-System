@@ -1,6 +1,6 @@
 import { requestJson } from "./api.js?v=prototype-1";
 import { feedback, fillForm, livePageData } from "./page.js?v=prototype-1";
-import { deleteAccount } from "./account-deletion.js";
+import { confirmAccountDeletion } from "./account-deletion.js?v=sd20-1";
 import { showAvatar } from "./avatar.js";
 import { pulseSuccess } from "./motion.js";
 
@@ -104,11 +104,20 @@ deletion.addEventListener("click", async () => {
     status.textContent = "Checking whether your account can be deleted…";
     deletion.disabled = true;
     try {
-        const result = await deleteAccount("me", "Permanently delete your account and personal data?", () => {
-            status.textContent = "Deleting your account…";
-        });
-        if (result) location.replace(`/accounts/login.html?accountDeletion=${encodeURIComponent(result.status)}`);
-        else status.hidden = true;
+        const deletionStatus = await confirmAccountDeletion("me",
+            "Permanently delete your IMS account and personal data? This cannot be undone.",
+            () => { status.textContent = "Deleting your account…"; });
+        if (!deletionStatus) {
+            status.hidden = true;
+            return;
+        }
+
+        pictureForm.reset();
+        profileForm.reset();
+        passwordForm.reset();
+        document.getElementById("main-content").dataset.hasRecord = "false";
+        document.getElementById("workspace-navigation")?.remove();
+        location.replace("/accounts/login.html?" + new URLSearchParams({ accountDeletion: deletionStatus }));
     } catch (error) {
         status.textContent = error.message;
     } finally {
@@ -123,4 +132,5 @@ if (data.profile) {
     refreshPicture();
     passwordForm.hidden = false;
     signOut.hidden = false;
+    deletion.hidden = false;
 }

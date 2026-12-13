@@ -1,6 +1,6 @@
 import { feedback, fillForm, livePageData, recordItem, setText, showPageVariant, statusLabel } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
-import { deleteAccount } from "./account-deletion.js";
+import { confirmAccountDeletion } from "./account-deletion.js?v=sd20-1";
 import { pulseSuccess } from "./motion.js";
 
 const view = document.querySelector('[data-required-record="organization"]');
@@ -139,15 +139,20 @@ if (directory && data.organizationMembers) {
     for (const member of data.organizationMembers) {
         const remove = action("Delete account", async () => {
             feedback("Checking whether this account can be deleted…");
-            const result = await deleteAccount(member.id, `Permanently delete the account for ${member.name}?`, () => {
-                feedback("Deleting account…");
-            });
-            if (!result) { feedback(""); return; }
+            const deletionStatus = await confirmAccountDeletion(member.id,
+                `Permanently delete the IMS account for ${member.name} (${member.email})? This cannot be undone.`,
+                () => feedback("Deleting account…"));
+            if (!deletionStatus) {
+                feedback("");
+                return;
+            }
             row.remove();
             members.querySelector(`[data-member-id="${CSS.escape(member.id)}"]`)?.remove();
             document.getElementById("empty").hidden = members.children.length > 0;
             emptyDirectory.hidden = directory.children.length > 0;
-            feedback(result.status === "PENDING" ? "Account disabled. File deletion is pending." : "Account deleted.");
+            feedback(deletionStatus === "PENDING"
+                ? `The account for ${member.name} is disabled while file deletion completes.`
+                : `The account for ${member.name} was deleted.`);
         });
         remove.className = "btn-danger";
         remove.setAttribute("aria-label", `Delete account for ${member.name}`);
