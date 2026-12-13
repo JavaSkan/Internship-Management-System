@@ -1,4 +1,4 @@
-import { addOption, detailsLink, feedback, fillForm, livePageData, recordItem, showPageVariant, statusLabel } from "./page.js?v=prototype-1";
+import { addOption, detailsLink, feedback, fillForm, livePageData, recordItem, showPageVariant, statusChip } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
 import { applicationUrl, offerDetailsPath, renderOffer } from "./offer-details.js";
 import { pulseSuccess } from "./motion.js";
@@ -11,71 +11,173 @@ const id = /^\d+$/.test(requestedId ?? "") ? requestedId : null;
 const offerUrl = id && endpoint + "/" + id;
 const details = document.getElementById("offer-details");
 const publication = document.getElementById("offer-publication");
-const data = (!search && !details) ? {} : await livePageData(async () => {
-    if (search) {
-        const query = new URLSearchParams();
-        for (const name of ["q", "location", "mode"]) {
-            if (criteria.get(name)) query.set(name, criteria.get(name));
-        }
-        const [offers, account] = await Promise.all([requestJson(endpoint + "?" + query), requestJson("/api/auth/me")]);
-        return { offers, role: account.userType,
-            canPublish: account.userType === "COMPANY_RECRUITER" && account.accessLevel === "FULL_ROLE_ACCESS" };
-    }
-    return offerUrl ? { offer: await requestJson(offerUrl) } : {};
-});
-if (search) {
-    search.hidden = data.role !== "STUDENT";
-    document.getElementById("followed-companies-link").hidden = data.role !== "STUDENT";
+if (search) await setupOfferList();
+if (details) {
+    const { offer } = await livePageData(async () => offerUrl ? { offer: await requestJson(offerUrl) } : {});
+    if (offer) renderOffer(details, offer);
+}
+
+async function setupOfferList() {
+    const list = document.getElementById("offers");
+    const skeletons = document.getElementById("offer-skeletons");
+    const empty = document.getElementById("empty");
+    const pagination = document.getElementById("offer-pagination");
+    const previous = document.getElementById("previous-offers");
+    const next = document.getElementById("next-offers");
+    const pageNumber = document.getElementById("offer-page-number");
+    const filterNames = ["q", "location", "mode"];
+    let filters = readFilters(criteria);
+    let page = readPage(criteria);
+    let requestId = 0;
+    const { result, account } = await livePageData(async () => {
+        const [result, account] = await Promise.all([getPage(filters, page), requestJson("/api/auth/me")]);
+        return { result, account };
+    });
+    setLoading(false);
+    if (!result) return;
+
+    const student = account.userType === "STUDENT";
+    search.hidden = !student;
+    document.getElementById("followed-companies-link").hidden = !student;
     const mode = document.getElementById("mode");
-    document.getElementById("work-mode-filter").hidden = data.role !== "STUDENT";
-    mode.disabled = data.role !== "STUDENT";
-    if (!mode.disabled) {
+    document.getElementById("work-mode-filter").hidden = !student;
+    mode.disabled = !student;
+    if (student) {
         addOption(mode, "INTERNSHIP", "Internship");
         addOption(mode, "PFE", "Final-year project");
     }
-    fillForm({ q: criteria.get("q") || "", location: criteria.get("location") || "", mode: criteria.get("mode") || "" });
-    const offers = data.offers || [];
     let heading;
-    const empty = document.getElementById("empty");
-    if (data.role === "COMPANY_RECRUITER") {
+    if (account.userType === "COMPANY_RECRUITER") {
         heading = "Assigned offers";
         empty.textContent = "No assigned offers found.";
     }
-    if (data.role === "COMPANY_ADMIN") {
+    if (account.userType === "COMPANY_ADMIN") {
         heading = "Company offers";
         empty.textContent = "No company offers found.";
     }
-    const publish = document.getElementById("publish-offer");
-    publish.hidden = !data.canPublish;
-    publish.href = "/offers/form.html";
+    document.getElementById("publish-offer").hidden =
+        account.userType !== "COMPANY_RECRUITER" || account.accessLevel !== "FULL_ROLE_ACCESS";
     showPageVariant("offers-heading", heading);
-    empty.hidden = !data.offers || offers.length > 0;
-    for (const offer of offers) {
-        const title = offer.id == null ? offer.title : detailsLink(offerDetailsPath, offer.id, offer.title);
-        const status = document.createElement("span");
-        status.className = "status-chip";
-        status.dataset.status = offer.status;
-        status.textContent = statusLabel(offer.status);
-        const actions = offer.canApply && offer.id != null ? [status, applyLink(offer)] : [status];
-        const row = recordItem(title, [offer.companyName, offer.location], actions);
-        row.dataset.offerId = offer.id;
-        document.getElementById("offers").append(row);
-    }
+
+    let current = result;
+    fillSearch();
+    render();
+    search.addEventListener("submit", event => {
+        event.preventDefault();
+        load(readFilters(new FormData(search)), 0);
+    });
+    document.getElementById("clear-offer-filters").addEventListener("click", event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        load(new URLSearchParams(), 0);
+    });
+    previous.addEventListener("click", () => {
+        if (skeletons.hidden && page > 0) load(filters, page - 1);
+    });
+    next.addEventListener("click", () => {
+        if (skeletons.hidden && current.hasNext) load(filters, page + 1);
+    });
+    window.addEventListener("popstate", () => {
+        const params = new URLSearchParams(location.search);
+        load(readFilters(params), readPage(params), false);
+    });
     document.addEventListener("offerchange", ({ detail }) => {
-        const row = document.querySelector(`#offers [data-offer-id="${CSS.escape(String(detail.id))}"]`);
-        if (!row) return;
+        const index = current.offers.findIndex(offer => String(offer.id) === String(detail.id));
+        if (index < 0) return;
         if (detail.removed) {
-            row.remove();
-            empty.hidden = document.getElementById("offers").childElementCount > 0;
+            const destination = current.offers.length === 1 && !current.hasNext ? Math.max(0, page - 1) : page;
+            load(filters, destination);
             return;
         }
-        const chip = row.querySelector(".status-chip");
-        chip.dataset.status = detail.status;
-        chip.textContent = statusLabel(detail.status);
+        current.offers[index].status = detail.status;
+        list.children[index].querySelector(".status-chip").replaceWith(statusChip(detail.status));
     });
-    if (data.role === "COMPANY_ADMIN") await setupReassignment();
+    if (account.userType === "COMPANY_ADMIN") {
+        const panel = document.getElementById("reassignment-panel");
+        panel.hidden = false;
+        async function loadOptions() {
+            if (!panel.open || panel.getAttribute("aria-busy") === "true") return;
+            panel.setAttribute("aria-busy", "true");
+            if (await setupReassignment()) panel.removeEventListener("toggle", loadOptions);
+            panel.removeAttribute("aria-busy");
+        }
+        panel.addEventListener("toggle", loadOptions);
+    }
+
+    function readFilters(values) {
+        const query = new URLSearchParams();
+        for (const name of filterNames) {
+            const value = values.get(name)?.trim();
+            if (value) query.set(name, value);
+        }
+        return query;
+    }
+
+    function readPage(values) {
+        const number = Number(values.get("page"));
+        return Number.isSafeInteger(number) && number > 0 ? number - 1 : 0;
+    }
+
+    function getPage(query, index) {
+        const params = new URLSearchParams(query);
+        params.set("page", index);
+        return requestJson(endpoint + "?" + params);
+    }
+
+    function setLoading(loading) {
+        skeletons.hidden = !loading;
+        list.hidden = loading;
+        list.setAttribute("aria-busy", String(loading));
+        if (loading) empty.hidden = true;
+    }
+
+    function render() {
+        list.replaceChildren(...current.offers.map(offer => {
+            const title = detailsLink(offerDetailsPath, offer.id, offer.title);
+            const actions = [statusChip(offer.status)];
+            if (offer.canApply) actions.push(applyLink(offer));
+            return recordItem(title, [offer.companyName, offer.location], actions);
+        }));
+        empty.hidden = current.offers.length > 0;
+        pagination.hidden = page === 0 && !current.hasNext;
+        pageNumber.textContent = "Page " + (page + 1);
+        previous.disabled = page === 0;
+        next.disabled = !current.hasNext;
+    }
+
+    function fillSearch() {
+        fillForm(Object.fromEntries(filterNames.map(name => [name, filters.get(name) || ""])));
+    }
+
+    async function load(query, index, updateHistory = true) {
+        const id = ++requestId;
+        setLoading(true);
+        feedback("Loading offers…");
+        try {
+            const response = await getPage(query, index);
+            if (id !== requestId) return;
+            if (updateHistory) {
+                const url = new URL(location.href);
+                const params = new URLSearchParams(query);
+                if (index > 0) params.set("page", index + 1);
+                url.search = params;
+                if (url.href !== location.href) history.pushState(null, "", url);
+            }
+            current = response;
+            filters = query;
+            page = index;
+            fillSearch();
+            render();
+            feedback("");
+        } catch (error) {
+            if (id !== requestId) return;
+            empty.hidden = current.offers.length > 0;
+            feedback(error.message);
+        } finally {
+            if (id === requestId) setLoading(false);
+        }
+    }
 }
-if (details && data.offer) renderOffer(details, data.offer);
 
 function applyLink(offer) {
     const link = document.createElement("a");
@@ -125,11 +227,17 @@ if (publication) {
 
 async function setupReassignment() {
     const form = document.getElementById("offer-reassignment");
+    const status = document.getElementById("reassignment-status");
+    status.textContent = "Loading reassignment options…";
+    status.hidden = false;
     try {
         const [options, members] = await Promise.all([
             requestJson(endpoint + "/reassign"), requestJson("/organizations/members")
         ]);
-        if (!options.offers.length || !options.recruiterIds.length) return;
+        if (!options.offers.length || !options.recruiterIds.length) {
+            status.textContent = "There are no offers or eligible recruiters for reassignment.";
+            return true;
+        }
         const choices = document.getElementById("reassignment-offers");
         for (const offer of options.offers) {
             const label = document.createElement("label");
@@ -147,6 +255,7 @@ async function setupReassignment() {
             addOption(target, recruiterId, names.get(recruiterId) ?? recruiterId);
         }
         form.hidden = false;
+        status.hidden = true;
         form.addEventListener("submit", event => {
             event.preventDefault();
             const selected = new FormData(form).getAll("offerIds");
@@ -162,8 +271,10 @@ async function setupReassignment() {
                 pulseSuccess(button);
             });
         });
+        return true;
     } catch (error) {
-        feedback(error.message);
+        status.textContent = error.message;
+        return false;
     }
 }
 

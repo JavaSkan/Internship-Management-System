@@ -82,7 +82,7 @@ export async function renderStaffDashboard(account) {
             show(offers.slice(0, 3).map(offer => recordItem(detailsLink("/offers/details.html", offer.id, offer.title),
                 [offer.location], [statusChip(offer.status)])));
         }
-        sections.push(load(show, "/api/offers", payload => { offers = payload; render(); }));
+        sections.push(load(show, "/api/offers?page=0", payload => { offers = payload.offers; render(); }));
         document.addEventListener("offerchange", ({ detail }) => {
             if (detail.removed) offers = offers.filter(item => item.id !== detail.id);
             else {

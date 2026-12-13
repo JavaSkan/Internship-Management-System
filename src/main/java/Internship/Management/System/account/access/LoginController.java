@@ -31,13 +31,15 @@ public class LoginController {
     public Session getSession(Principal principal) {
         var user = accounts.requireUser(principal);
         var context = user.getAccountContext();
-        Long organizationId = switch (context.organization()) {
+        var organization = context.organization();
+        Long organizationId = switch (organization) {
             case Company company -> company.getCompanyId();
             case University university -> university.getUniversityId();
             case null, default -> null;
         };
         return new Session(user.getUserId(), user.getFirstName() + " " + user.getLastName(), user.getUserType(),
-                user.getAccountStatus(), user.getEmailVerified(), login.determineAccessLevel(context), organizationId);
+                user.getAccountStatus(), user.getEmailVerified(), login.determineAccessLevel(context), organizationId,
+                organizationId == null ? null : organization.getName());
     }
 
     @GetMapping("/api/auth/csrf")

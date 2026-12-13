@@ -389,6 +389,28 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .record-summary { display: grid; gap: .2rem; min-width: 0; }
 .record-summary > :first-child { font-weight: 650; }
 .record-summary > p { color: var(--muted); font-size: .87rem; }
+.offer-skeleton {
+    min-height: 4.8rem;
+    align-content: center;
+}
+.offer-skeleton > span {
+    display: grid;
+    gap: .45rem;
+    width: min(65%, 19rem);
+}
+.offer-skeleton > span::before, .offer-skeleton > span::after, .offer-skeleton::after {
+    content: "";
+    display: block;
+    border-radius: var(--radius);
+    background: var(--subtle);
+}
+.offer-skeleton > span::before { width: 85%; height: 1rem; }
+.offer-skeleton > span::after { width: 60%; height: .75rem; }
+.offer-skeleton::after { width: 3.5rem; height: 1.5rem; }
+@media (prefers-reduced-motion: no-preference) {
+    .offer-skeleton { animation: offer-skeleton-pulse 1.4s ease-in-out infinite alternate; }
+    @keyframes offer-skeleton-pulse { from { opacity: .55; } to { opacity: 1; } }
+}
 .record-table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .record-table :is(th, td) { padding: .8rem 1rem; text-align: left; overflow-wrap: anywhere; }
 .record-table th { background: var(--subtle); color: var(--muted); font-size: .85rem; }

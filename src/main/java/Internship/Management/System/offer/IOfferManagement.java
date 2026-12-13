@@ -15,6 +15,8 @@ public interface IOfferManagement {
 
     List<OfferView> searchOpenOffers(Principal caller, String keyword, OfferFilters filters);
 
+    OfferBrowsePage browseOffers(Principal caller, String keyword, OfferFilters filters, int page);
+
     Optional<OfferView> getOpenOfferDetails(Principal caller, Long offerId);
 
     /** For trusted application and internship components, including historical lookups. */

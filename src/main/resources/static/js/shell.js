@@ -249,24 +249,6 @@ async function loadSession() {
     return null;
 }
 
-async function showOrganization(identity, profile, account) {
-    if (account.organizationId == null) return;
-    const company = account.userType === "COMPANY_ADMIN" || account.userType === "COMPANY_RECRUITER";
-    try {
-        const directory = await requestJson(company ? "/api/registration/companies" : "/api/registration/universities");
-        const organization = directory.find(item => String(item.id) === String(account.organizationId));
-        if (!organization?.name) return;
-        const name = document.createElement("small");
-        name.className = "sidebar-organization";
-        name.textContent = organization.name;
-        identity.append(name);
-        profile.title = `${account.displayName} · ${organization.name}`;
-        profile.setAttribute("aria-label", `Profile, ${account.displayName}, ${roles[account.userType]}, ${organization.name}`);
-    } catch {
-        // The profile stays available when the directory cannot be loaded.
-    }
-}
-
 function currentSection() {
     if (location.pathname === dashboard.path) return "dashboard";
     if (location.pathname === "/organizations/member-verification.html") return "members";
@@ -343,9 +325,16 @@ function setupShell() {
         const role = document.createElement("small");
         role.textContent = roles[account.userType];
         identity.append(name, role);
+        if (account.organizationName) {
+            const affiliation = document.createElement("small");
+            affiliation.className = "sidebar-organization";
+            affiliation.textContent = account.organizationName;
+            identity.append(affiliation);
+            user.title = `${account.displayName} · ${account.organizationName}`;
+            user.setAttribute("aria-label", `Profile, ${account.displayName}, ${role.textContent}, ${account.organizationName}`);
+        }
         user.append(initials, identity);
         navigation.append(user);
-        showOrganization(identity, user, account);
 
         const collapse = document.createElement("button");
         collapse.type = "button";

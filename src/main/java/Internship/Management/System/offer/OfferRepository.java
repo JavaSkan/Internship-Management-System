@@ -4,6 +4,9 @@ import Internship.Management.System.internship.InternshipType;
 
 import jakarta.persistence.LockModeType;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -23,6 +26,13 @@ public interface OfferRepository
 
     List<InternshipOffer> findByCompany_CompanyId(
             Long companyId);
+
+    @EntityGraph(attributePaths = "company")
+    Slice<InternshipOffer> findByCompany_CompanyId(Long companyId, Pageable page);
+
+    @EntityGraph(attributePaths = "company")
+    Slice<InternshipOffer> findByAssignedRecruiter_UserIdAndCompany_CompanyId(
+            UUID recruiterId, Long companyId, Pageable page);
 
     List<InternshipOffer> findByRepostingUniversities_UniversityId(
             Long universityId);
@@ -60,11 +70,15 @@ public interface OfferRepository
 
     @Query("""
             select offer from InternshipOffer offer
-            join offer.company company
+            join fetch offer.company
             where offer.status =
                 Internship.Management.System.offer.OfferStatus.OPEN
+            order by offer.offerId desc
             """)
     List<InternshipOffer> findOpenOffers();
+
+    @EntityGraph(attributePaths = "company")
+    Slice<InternshipOffer> findByStatusAndCompanyIsNotNull(OfferStatus status, Pageable page);
 
     @Query("""
             select offer from InternshipOffer offer

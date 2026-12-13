@@ -18,7 +18,7 @@ export async function renderStudentDashboard(account) {
         return;
     }
 
-    const offers = loadSection("student-offers", "/api/offers", payload => payload, rows => {
+    const offers = loadSection("student-offers", "/api/offers?page=0", payload => payload.offers, rows => {
         renderList("student-offers", rows.slice(0, 3).map(offer => recordItem(
             detailsLink(offerDetailsPath, offer.id, offer.title), [offer.companyName, offer.location], [statusChip(offer.status)]
         )), "There are no open offers right now.");

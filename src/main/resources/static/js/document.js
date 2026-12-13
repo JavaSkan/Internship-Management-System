@@ -2,6 +2,7 @@ import { requestJson } from "./api.js?v=prototype-1";
 import { feedback, livePageData, recordItem, statusLabel } from "./page.js?v=prototype-1";
 import { documentDetailsView, documentLink } from "./document-details.js";
 import { pulseSuccess } from "./motion.js";
+import { validatePdfUploads } from "./pdf-upload.js";
 
 const form = document.getElementById("document-upload");
 const upload = form?.querySelector('button[type="submit"]');
@@ -28,6 +29,7 @@ async function update(button, path, body, waiting, success) {
     feedback(waiting);
     let saved = false;
     try {
+        if (body) await validatePdfUploads(body.getAll("file"));
         await requestJson("/api/auth/csrf");
         await requestJson(path, { method: "POST", body });
         saved = true;
@@ -59,10 +61,7 @@ function action(label, path, confirm = false) {
 
 form?.addEventListener("submit", event => {
     event.preventDefault();
-    if (form.elements.file.files[0]?.size > 5 * 1024 * 1024) {
-        feedback("The PDF must be at most 5 MB.");
-        return;
-    }
+    if (upload.disabled) return;
     update(upload, "/documents/upload", new FormData(form), "Uploading document…", "Document uploaded.");
 });
 

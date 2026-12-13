@@ -16,6 +16,10 @@ import Internship.Management.System.organization.UniversityRepository;
 
 import org.springframework.context.annotation.Lazy;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,13 +28,18 @@ import java.security.Principal;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 @Service
 @Transactional(readOnly = true)
 public class OfferControl implements IOfferManagement, ApplicationPorts.Offers {
+
+    private static final int BROWSE_PAGE_SIZE = 10;
+    private static final long SEARCH_CACHE_NANOS = TimeUnit.SECONDS.toNanos(15);
 
     private final OfferRepository offers;
     private final UserRepository users;
@@ -38,6 +47,8 @@ public class OfferControl implements IOfferManagement, ApplicationPorts.Offers {
     private final UniversityRepository universities;
     private final ApplicationEventPublisher events;
     private final IApplicationManagement applications;
+    private List<SearchableOffer> searchableOffers = List.of();
+    private long searchCacheExpiresAt = System.nanoTime();
 
     public OfferControl(
             OfferRepository offers,
@@ -132,6 +143,79 @@ public class OfferControl implements IOfferManagement, ApplicationPorts.Offers {
         return matches.stream()
                 .map(OfferControl::toView)
                 .toList();
+    }
+
+    @Override
+    public OfferBrowsePage browseOffers(Principal caller, String keyword, OfferFilters filters, int page) {
+        if (page < 0 || page > Integer.MAX_VALUE / BROWSE_PAGE_SIZE) {
+            throw new IllegalArgumentException("Invalid offers page.");
+        }
+        var account = authenticatedCaller(caller).orElseThrow(() ->
+                new SecurityException("Sign in to browse offers."));
+        Pageable request = PageRequest.of(page, BROWSE_PAGE_SIZE, Sort.by(Sort.Direction.DESC, "offerId"));
+        return switch (account) {
+            case Student student when canBrowse(student) -> browseOpenOffers(student, keyword, filters, request);
+            case CompanyRecruiter recruiter when recruiter.isActive() && recruiter.getCompany() != null -> toBrowsePage(
+                    offers.findByAssignedRecruiter_UserIdAndCompany_CompanyId(
+                            recruiter.getUserId(), recruiter.getCompany().getCompanyId(), request), false);
+            case CompanyAdmin admin when admin.isActive() -> toBrowsePage(
+                    offers.findByCompany_CompanyId(administeredCompany(admin).getCompanyId(), request), false);
+            default -> throw new SecurityException("You do not have access to browse offers.");
+        };
+    }
+
+    private OfferBrowsePage browseOpenOffers(Student student, String keyword, OfferFilters filters, Pageable request) {
+        String term = normalized(keyword);
+        String location = normalized(filters.location());
+        InternshipType type = filters.internshipType();
+        if (term.isEmpty() && location.isEmpty() && type == null) {
+            return toBrowsePage(offers.findByStatusAndCompanyIsNotNull(OfferStatus.OPEN, request), student.isActive());
+        }
+        var matches = openOffersForSearch().stream()
+                .filter(offer -> offer.matches(term, location, type))
+                .skip(request.getOffset())
+                .limit(BROWSE_PAGE_SIZE + 1L)
+                .map(offer -> offer.item(student.isActive()))
+                .toList();
+        return new OfferBrowsePage(matches.stream().limit(BROWSE_PAGE_SIZE).toList(), matches.size() > BROWSE_PAGE_SIZE);
+    }
+
+    private synchronized List<SearchableOffer> openOffersForSearch() {
+        if (System.nanoTime() - searchCacheExpiresAt >= 0) {
+            searchableOffers = offers.findOpenOffers().stream().map(offer -> new SearchableOffer(
+                    browseItem(offer, false), normalized(offer.getTitle()), normalized(offer.getDescription()),
+                    normalized(offer.getRequirements()), normalized(offer.getLocation()), offer.getInternshipType())).toList();
+            searchCacheExpiresAt = System.nanoTime() + SEARCH_CACHE_NANOS;
+        }
+        return searchableOffers;
+    }
+
+    private static String normalized(String text) {
+        return text == null ? "" : text.strip().toLowerCase(Locale.ROOT);
+    }
+
+    private static OfferBrowsePage toBrowsePage(Slice<InternshipOffer> slice, boolean canApply) {
+        return new OfferBrowsePage(slice.stream().map(offer -> browseItem(offer, canApply)).toList(), slice.hasNext());
+    }
+
+    private static OfferBrowsePage.Item browseItem(InternshipOffer offer, boolean canApply) {
+        var company = offer.getCompany();
+        return new OfferBrowsePage.Item(offer.getOfferId(), offer.getTitle(), company == null ? null : company.getName(),
+                offer.getLocation(), offer.getStatus(), canApply && offer.isOpen() && company != null);
+    }
+
+    private record SearchableOffer(OfferBrowsePage.Item summary, String title, String description,
+                                   String requirements, String location, InternshipType type) {
+        boolean matches(String term, String location, InternshipType type) {
+            return (location.isEmpty() || this.location.equals(location))
+                    && (type == null || this.type == type)
+                    && (title.contains(term) || description.contains(term) || requirements.contains(term));
+        }
+
+        OfferBrowsePage.Item item(boolean canApply) {
+            return new OfferBrowsePage.Item(summary.id(), summary.title(), summary.companyName(), summary.location(),
+                    summary.status(), canApply);
+        }
     }
 
     @Override
@@ -498,6 +582,10 @@ public class OfferControl implements IOfferManagement, ApplicationPorts.Offers {
                         new SecurityException(
                                 "An active, verified company administrator is required."));
 
+        return administeredCompany(admin);
+    }
+
+    private Company administeredCompany(CompanyAdmin admin) {
         return companies.findByAdministrator(admin)
                 .orElseThrow(() ->
                         new SecurityException(
@@ -573,10 +661,12 @@ public class OfferControl implements IOfferManagement, ApplicationPorts.Offers {
         return authenticatedCaller(caller)
                 .filter(Student.class::isInstance)
                 .map(Student.class::cast)
-                .filter(student ->
-                        student.getEmailVerified() &&
-                                (student.getAccountStatus() == AccountStatus.ACTIVE
-                                        || student.getAccountStatus() == AccountStatus.PENDING));
+                .filter(OfferControl::canBrowse);
+    }
+
+    private static boolean canBrowse(Student student) {
+        return student.getEmailVerified() && (student.getAccountStatus() == AccountStatus.ACTIVE
+                || student.getAccountStatus() == AccountStatus.PENDING);
     }
 
     private Optional<User> activeCaller(Principal caller) {

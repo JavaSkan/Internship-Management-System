@@ -54,7 +54,7 @@ public class OfferController {
         return browserOffer(offer, student && account.active(), student, assigned);
     }
 
-    @GetMapping("/api/offers")
+    @GetMapping(value = "/api/offers", params = "!page")
     public List<BrowserOffer> offers(@RequestParam(required = false) String q, @RequestParam(required = false) String location,
                                      @RequestParam(required = false) InternshipType mode, Principal principal) {
         var account = principal == null ? null : accounts.authenticatedAccount(principal.getName()).orElse(null);
@@ -66,6 +66,13 @@ public class OfferController {
         };
         boolean student = account.type() == UserType.STUDENT;
         return matching.stream().map(offer -> browserOffer(offer, student && account.active(), student, account.type() == UserType.COMPANY_RECRUITER)).toList();
+    }
+
+    @GetMapping(value = "/api/offers", params = "page")
+    public OfferBrowsePage offerPage(@RequestParam int page, @RequestParam(required = false) String q,
+                                    @RequestParam(required = false) String location,
+                                    @RequestParam(required = false) InternshipType mode, Principal principal) {
+        return offerControl.browseOffers(principal, q, new OfferFilters(mode, location), page);
     }
 
     @PostMapping("/api/offers")

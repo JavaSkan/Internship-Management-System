@@ -1,6 +1,7 @@
 import { addOption, detailsLink, feedback, fillForm, livePageData,
     setText, showPageVariant, statusLabel } from "./page.js?v=prototype-1";
 import { requestJson } from "./api.js?v=prototype-1";
+import { validatePdfUploads } from "./pdf-upload.js";
 import { applicationDetailsPath, applicationsUrl as base, getApplication,
     renderApplication, requestApplication as request } from "./application-details.js";
 
@@ -115,16 +116,14 @@ if (form && data.offer) {
             return;
         }
         const uploads = [...fields.cvFile.files, ...fields.coverLetterFile.files, ...fields.supportingFiles.files];
-        if (uploads.some(file => file.size > 5 * 1024 * 1024)) {
-            submissionError("Each PDF must be at most 5 MB.");
-            return;
-        }
         const payload = new FormData(form);
         for (const name of ["cvId", "coverLetterId", "cvFile", "coverLetterFile", "supportingFiles"]) {
             if (!fields[name].value) payload.delete(name);
         }
         payload.set("offerId", data.offer.id);
         perform(button, async () => {
+            await validatePdfUploads(uploads);
+            await requestJson("/api/auth/csrf");
             const result = await request(base, { method: "POST", body: payload });
             form.hidden = true;
             document.getElementById("view-submission").href = detailsLink(applicationDetailsPath, result.id, "").href;
@@ -174,6 +173,7 @@ if (decisionForm && data.application) {
         decision.disabled = reason.disabled = true;
         try {
             await perform(button, async () => {
+                await requestJson("/api/auth/csrf");
                 await request(detailUrl + "/decision", { method: "POST", body });
                 location.assign("/applications/details.html?id=" + encodeURIComponent(id));
             });
@@ -190,7 +190,6 @@ async function perform(button, action, showError = feedback, waiting = "Saving d
     button.disabled = true;
     feedback(waiting);
     try {
-        await requestJson("/api/auth/csrf");
         await action();
     } catch (error) {
         showError(error.message);

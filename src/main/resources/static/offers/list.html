@@ -36,22 +36,35 @@
                     <span class="field-error" id="mode-error"></span>
                 </div>
             </div>
-            <div class="actions"><button>Search</button><a href="/offers/list.html">Clear filters</a></div>
+            <div class="actions"><button>Search</button><a id="clear-offer-filters" href="/offers/list.html">Clear filters</a></div>
         </form>
         <h2 id="offers-heading" data-variant-pending>Open offers</h2>
         <p id="empty" hidden>No open offers found.</p>
-        <ul class="record-list" id="offers" data-results></ul>
-        <form class="panel form-grid" id="offer-reassignment" method="dialog" hidden>
-            <h2>Reassign offers</h2>
-            <fieldset id="reassignment-offers">
-                <legend>Company offers</legend>
-            </fieldset>
-            <div class="field">
-                <label for="target-recruiter">Assign to</label>
-                <select id="target-recruiter" name="targetRecruiterId" required></select>
-            </div>
-            <div><button type="submit">Reassign selected offers</button></div>
-        </form>
+        <ul class="record-list" id="offer-skeletons" aria-hidden="true">
+            <li class="offer-skeleton"><span></span></li>
+            <li class="offer-skeleton"><span></span></li>
+            <li class="offer-skeleton"><span></span></li>
+        </ul>
+        <ul class="record-list" id="offers" data-results aria-busy="true"></ul>
+        <nav id="offer-pagination" class="actions" aria-label="Offer pages" hidden>
+            <button type="button" class="btn-secondary" id="previous-offers" aria-controls="offers">Previous</button>
+            <span id="offer-page-number" role="status"></span>
+            <button type="button" class="btn-secondary" id="next-offers" aria-controls="offers">Next</button>
+        </nav>
+        <details class="panel" id="reassignment-panel" hidden>
+            <summary>Reassign offers</summary>
+            <p id="reassignment-status" role="status" hidden></p>
+            <form class="form-grid" id="offer-reassignment" method="dialog" hidden>
+                <fieldset id="reassignment-offers">
+                    <legend>Company offers</legend>
+                </fieldset>
+                <div class="field">
+                    <label for="target-recruiter">Assign to</label>
+                    <select id="target-recruiter" name="targetRecruiterId" required></select>
+                </div>
+                <div><button type="submit">Reassign selected offers</button></div>
+            </form>
+        </details>
     </main>
 </body>
 </html>
