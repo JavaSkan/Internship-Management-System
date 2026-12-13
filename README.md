@@ -20,6 +20,34 @@ On macOS or Linux use `./mvnw` in place of `.\mvnw.cmd`. In IntelliJ you can
 also run `ImsApplication.main()`. Open [the homepage](http://localhost:8080/)
 and click **Test connection** to display the response from Spring Boot.
 
+## Enable account erasure
+
+1. With the base IMS schema already installed, apply [account-erasure.sql](src/main/resources/db/account-erasure.sql)
+   to the same PostgreSQL database and schema the application uses. Obtain approval
+   before applying it on shared Neon. The script creates `account_erasures` with a UUID
+   primary key referencing `ims_users.user_id` and JSONB arrays for storage keys and
+   recipient IDs. It also adds `recipient_ids` to older installations of the table.
+   Spring Boot packages this script without running it on startup.
+
+   With a PostgreSQL connection URI for the authorized migration role in `IMS_SCHEMA_DATABASE_URL`, run:
+
+   ```powershell
+   psql --dbname $env:IMS_SCHEMA_DATABASE_URL --single-transaction --set=ON_ERROR_STOP=1 --file src/main/resources/db/account-erasure.sql
+   ```
+
+   If the application uses a separate database role, it needs `SELECT`, `INSERT`
+   and `DELETE` on `account_erasures` in addition to its existing IMS permissions.
+2. Keep `DB_DDL_AUTO=none`. Set `IMS_ACCOUNTS_ERASURE_ENABLED=true` in the same
+   shell or IntelliJ run configuration as the usual `DB_URL`, `DB_USERNAME` and
+   `DB_PASSWORD`, then start or restart IMS. The equivalent Spring property is
+   `ims.accounts.erasure-enabled=true`.
+3. The flag also starts the existing scheduled worker. It waits 60 seconds before
+   its first run and between completed runs. Set `IMS_ACCOUNTS_ERASURE_DELAY` in
+   milliseconds only to change that interval. The worker uses the existing
+   `ims.documents.storage-dir` and needs write access to the same persistent
+   directory used for document uploads. The default is `.ims/documents` under the
+   running user's home directory.
+
 ## Project layout
 
 Spring Boot serves HTML, CSS, vanilla JavaScript and REST APIs from one origin.

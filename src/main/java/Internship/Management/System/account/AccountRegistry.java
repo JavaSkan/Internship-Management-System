@@ -185,6 +185,12 @@ public class AccountRegistry implements ApplicationPorts.Accounts {
         if (email == null || email.isBlank()) return Optional.empty();
         return pending.findForUpdate(email.strip().toLowerCase(Locale.ROOT));
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void erasePendingRegistration(User account) {
+        findPendingRegistrationForUpdate(account.getEmail()).ifPresent(pending::delete);
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void invalidatePreviousTokens(PendingRegistration registration) {
         Objects.requireNonNull(registration).invalidatePreviousTokens();

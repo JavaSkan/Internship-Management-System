@@ -301,6 +301,7 @@ public class AccountControl {
     }
 
     private void finish(User target, AccountErasure erasure) {
+        registry.erasePendingRegistration(target);
         for (User recipient : users.findAllById(erasure.recipientIds())) {
             if (recipient.isActive()) notifications.notifyUser(recipient, NotificationEvent.ACCOUNT_DELETION_EFFECT, null);
         }
