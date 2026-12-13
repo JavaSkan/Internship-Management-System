@@ -13,11 +13,11 @@
 [About](#about) · [Screens](#a-look-inside) · [Features](#features) · [How it works](#how-it-works) · [Architecture](#architecture) · [Team](#team)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/fullpage_snapshot_localhost_2026-12-13-22-38-23.webp">
-  <img alt="IMS landing page with sign-in, registration and an overview of the three user roles" src="docs/images/fullpage_snapshot_localhost_2026-12-13-22-37-46.webp" width="900">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp">
+  <img alt="IMS landing page with sign-in, registration and an overview of the three user roles" src="docs/images/home-light.webp" width="900">
 </picture>
 
-[Light theme](docs/images/fullpage_snapshot_localhost_2026-12-13-22-37-46.webp) · [Dark theme](docs/images/fullpage_snapshot_localhost_2026-12-13-22-38-23.webp)
+[Light theme](docs/images/home-light.webp) · [Dark theme](docs/images/home-dark.webp)
 
 </div>
 
@@ -47,17 +47,17 @@ Students can see which applications were approved or rejected, open their intern
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/fullpage_snapshot_localhost_2026-12-13-22-40-58.webp">
-  <img alt="Student dashboard showing an approved Financial Analyst application, a rejected application and three open offers" src="docs/images/fullpage_snapshot_localhost_2026-12-13-22-41-08.webp" width="900">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.webp">
+  <img alt="Student dashboard showing an approved Financial Analyst application, a rejected application and three open offers" src="docs/images/dashboard-light.webp" width="900">
 </picture>
 
-[Light theme](docs/images/fullpage_snapshot_localhost_2026-12-13-22-41-08.webp) · [Dark theme](docs/images/fullpage_snapshot_localhost_2026-12-13-22-40-58.webp)
+[Light theme](docs/images/dashboard-light.webp) · [Dark theme](docs/images/dashboard-dark.webp)
 
 </div>
 
 | Find an internship offer | Review an application |
 | --- | --- |
-| [![Internship offers with keyword, location and internship type filters](docs/images/fullpage_snapshot_localhost_2026-12-13-22-41-46.webp)](docs/images/fullpage_snapshot_localhost_2026-12-13-22-41-46.webp) | [![Approved Financial Analyst Intern application with the student's motivation, CV and cover letter](docs/images/fullpage_snapshot_localhost_2026-12-13-22-42-19.webp)](docs/images/fullpage_snapshot_localhost_2026-12-13-22-42-19.webp) |
+| [![Internship offers with keyword, location and internship type filters](docs/images/offers.webp)](docs/images/offers.webp) | [![Approved Financial Analyst Intern application with the student's motivation, CV and cover letter](docs/images/application-details.webp)](docs/images/application-details.webp) |
 | Filter open offers by keyword, location or internship type, then select **Apply** on a listing. | Open an application to check its status, read the motivation statement and view the submitted documents. |
 
 ## Features
